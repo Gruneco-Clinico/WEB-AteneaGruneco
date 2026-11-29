@@ -1,0 +1,36 @@
+{% extends "pdf/base_print.html" %}
+{% block content %}
+  {% include "pdf/partials/membrete.html" %}
+  {% include "pdf/partials/pie_institucional.html" %}
+
+  <div class="informe-uso">
+    <p class="inf-meta">
+      Ventana de intervenciones: <strong>{{ informe.ventana.inicio }}</strong> a <strong>{{ informe.ventana.fin }}</strong>
+      · Generado: {{ informe.generado }}
+    </p>
+
+    <table class="inf-kpis inf-resumen">
+      <tr>
+        {% for kpi in informe.resumen %}
+        <td>
+          <span class="inf-kpi-valor">{{ kpi.valor }}</span>
+          <span class="inf-kpi-etiqueta">{{ kpi.etiqueta }}</span>
+        </td>
+        {% endfor %}
+      </tr>
+    </table>
+
+    {% if informe.errores %}
+    <div class="inf-aviso">
+      <strong>Datos incompletos:</strong>
+      {% for error in informe.errores %}<span>{{ error }}</span> {% endfor %}
+    </div>
+    {% endif %}
+
+    {% for bloque in informe.bloques %}
+      {% include "informe_uso/_bloque.html" with bloque=bloque %}
+    {% endfor %}
+
+    {% include "informe_uso/_limites.html" %}
+  </div>
+{% endblock %}

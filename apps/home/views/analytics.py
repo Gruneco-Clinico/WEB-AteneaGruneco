@@ -15,7 +15,12 @@ from django.db.models import Max, Count, Q, Avg, F
 from datetime import datetime, timedelta
 from ..models import *
 from ..forms import ProyectoForm, RegistroDemograficoForm
-from ..services import recuerdame_analytics, recuerdame_anosognosia_cruce
+from ..services import (
+    informe_uso_render,
+    recuerdame_analytics,
+    recuerdame_anosognosia_cruce,
+    recuerdame_informe_uso,
+)
 import csv
 import json
 import requests
@@ -454,6 +459,101 @@ def estadisticas_anosognosia_cruce_csv(request):
     writer = csv.writer(response, delimiter=";")
     writer.writerow(encabezados)
     writer.writerows(filas)
+    return response
+
+
+def _ventana_informe_uso(request):
+    """``(date_from, date_to)`` de la querystring (``YYYY-MM-DD``) o ``(None, None)``."""
+    def fecha(nombre):
+        valor = (request.GET.get(nombre) or "").strip()
+        try:
+            return datetime.strptime(valor, "%Y-%m-%d").date().isoformat()
+        except ValueError:
+            return None
+
+    return fecha("date_from"), fecha("date_to")
+
+
+def _query_ventana(date_from, date_to):
+    partes = []
+    if date_from:
+        partes.append(f"date_from={date_from}")
+    if date_to:
+        partes.append(f"date_to={date_to}")
+    return "?" + "&".join(partes) if partes else ""
+
+
+@login_required(login_url="/login/")
+@user_passes_test(is_superuser, login_url="/login/")
+def informe_uso(request):
+    """Informe HTML de uso y biomarcadores de RecuérdaMe en la ventana de intervenciones."""
+    date_from, date_to = _ventana_informe_uso(request)
+    informe = None
+    error = None
+    try:
+        informe = recuerdame_informe_uso.generar_informe(date_from, date_to)
+    except Exception:
+        logger.exception("Error al generar el informe de uso de RecuérdaMe")
+        error = "No fue posible generar el informe de uso de RecuérdaMe."
+
+    return render(
+        request,
+        "home/informe_uso_recuerdame.html",
+        {
+            "segment": "estadisticas",
+            "informe": informe_uso_render.con_svg(informe) if informe else None,
+            "error": error,
+            "date_from": date_from or "",
+            "date_to": date_to or "",
+            "query": _query_ventana(date_from, date_to),
+            "texto_suprimido": recuerdame_informe_uso.TEXTO_SUPRIMIDO,
+            "filtros_activos": True,
+        },
+    )
+
+
+@login_required(login_url="/login/")
+@user_passes_test(is_superuser, login_url="/login/")
+def informe_uso_pdf(request):
+    """PDF del informe de uso (membrete de investigación, sin datos personales)."""
+    date_from, date_to = _ventana_informe_uso(request)
+    try:
+        informe = recuerdame_informe_uso.generar_informe(date_from, date_to)
+    except Exception:
+        logger.exception("Error al generar el informe de uso de RecuérdaMe (PDF)")
+        messages.error(request, "No fue posible generar el informe de uso de RecuérdaMe.")
+        return redirect("informe_uso")
+
+    contenido = informe_uso_render.construir_pdf_informe(informe)
+    if not contenido:
+        messages.error(request, "No fue posible generar el PDF del informe.")
+        return redirect("informe_uso")
+
+    response = HttpResponse(contenido, content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f'attachment; filename="{informe_uso_render.nombre_archivo("pdf")}"'
+    )
+    return response
+
+
+@login_required(login_url="/login/")
+@user_passes_test(is_superuser, login_url="/login/")
+def informe_uso_csv(request):
+    """CSV restringido del informe de uso (único lugar con ``person_id`` anónimos)."""
+    date_from, date_to = _ventana_informe_uso(request)
+    try:
+        informe = recuerdame_informe_uso.generar_informe(date_from, date_to)
+    except Exception:
+        logger.exception("Error al generar el informe de uso de RecuérdaMe (CSV)")
+        messages.error(request, "No fue posible generar el informe de uso de RecuérdaMe.")
+        return redirect("informe_uso")
+
+    response = HttpResponse(
+        informe_uso_render.construir_csv(informe), content_type="text/csv; charset=utf-8"
+    )
+    response["Content-Disposition"] = (
+        f'attachment; filename="{informe_uso_render.nombre_archivo("csv")}"'
+    )
     return response
 
 
