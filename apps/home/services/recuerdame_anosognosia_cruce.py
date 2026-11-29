@@ -147,10 +147,16 @@ def _nombre_paciente(paciente):
     return " ".join(p.strip() for p in partes if p and str(p).strip())
 
 
-def listar_sesiones_atenea():
-    """Una fila por envío del examen 56 con campos de intervención normalizados."""
+def listar_sesiones_atenea(examen_id=EXAMEN_ANOSOGNOSIA_ID, date_from=None, date_to=None):
+    """Una fila por envío del examen con campos de intervención normalizados.
+
+    ``date_from`` / ``date_to`` (``date`` o ``YYYY-MM-DD``, inclusivas) limitan
+    las sesiones a esa ventana; sin ellas se devuelven todas.
+    """
+    desde = _parse_fecha(date_from) if date_from else None
+    hasta = _parse_fecha(date_to) if date_to else None
     qs = (
-        ExamenSubmission.objects.filter(visita_examen__examen_id=EXAMEN_ANOSOGNOSIA_ID)
+        ExamenSubmission.objects.filter(visita_examen__examen_id=examen_id)
         .select_related("visita_examen__visita__paciente")
         .order_by("visita_examen__visita__paciente_id", "id")
     )
@@ -163,6 +169,12 @@ def listar_sesiones_atenea():
             continue
         answers = _como_dict(submission.answers)
         fecha = _parse_fecha(answers.get("Interv_fecha") or answers.get("interv_fecha"))
+        if (desde or hasta) and (
+            fecha is None
+            or (desde and fecha < desde)
+            or (hasta and fecha > hasta)
+        ):
+            continue
         sesiones.append(
             {
                 "paciente_id": paciente.id,
@@ -200,7 +212,7 @@ def _indice_usuarios_por_email(usuarios):
     return indice
 
 
-def _dau_por_dia(date_from, date_to):
+def dau_por_dia(date_from, date_to):
     """Mapa YYYY-MM-DD -> personas activas (serie DAU del endpoint de cohorte)."""
     series = recuerdame_analytics._por_serie(
         recuerdame_analytics._ejecutar_endpoint(
@@ -213,7 +225,7 @@ def _dau_por_dia(date_from, date_to):
     }
 
 
-def _ventana_fechas(sesiones):
+def ventana_fechas(sesiones):
     fechas = [s["fecha_obj"] for s in sesiones if s.get("fecha_obj")]
     if not fechas:
         hoy = datetime.now(ZONA).date()
@@ -832,10 +844,15 @@ def resumen_franjas(franjas, usuarios=None):
     return salida
 
 
-def construir_cruce():
-    """Arma el cruce completo: sesiones enriquecidas, pacientes, franjas y KPIs."""
-    sesiones = listar_sesiones_atenea()
-    date_from, date_to = _ventana_fechas(sesiones)
+def construir_cruce(date_from=None, date_to=None, examen_id=EXAMEN_ANOSOGNOSIA_ID):
+    """Arma el cruce completo: sesiones enriquecidas, pacientes, franjas y KPIs.
+
+    ``date_from`` / ``date_to`` limitan las intervenciones consideradas (por
+    defecto todas las del examen). La ventana de consulta a PostHog y a la API
+    se amplía ±1 día alrededor de las intervenciones.
+    """
+    sesiones = listar_sesiones_atenea(examen_id, date_from, date_to)
+    date_from, date_to = ventana_fechas(sesiones)
 
     usuarios = []
     dau = {}
@@ -843,7 +860,7 @@ def construir_cruce():
     error_posthog = None
     try:
         usuarios = recuerdame_analytics.obtener_usuarios(date_from, date_to)
-        dau = _dau_por_dia(date_from, date_to)
+        dau = dau_por_dia(date_from, date_to)
     except recuerdame_analytics.RecuerdameAnalyticsError as exc:
         error_posthog = str(exc)
         logger.warning("Cruce Anosognosia sin PostHog biomarcadores: %s", exc)
@@ -971,7 +988,21 @@ def construir_cruce():
             "values": values_dias,
         },
         "personas_por_dia": personas_por_dia,
+        # Insumos para el informe de uso (no se renderizan en el dashboard del cruce).
+        "fechas_intervencion": labels_dias,
+        "usuarios_posthog": usuarios,
+        "dau": dau,
+        "activity_users": _usuarios_activity_unicos(por_email_act, por_doc_act),
     }
+
+
+def _usuarios_activity_unicos(por_email, por_documento):
+    """Usuarios de la API de actividad sin duplicados (un email y un documento pueden apuntar al mismo)."""
+    vistos = {}
+    for usuario in list(por_email.values()) + list(por_documento.values()):
+        clave = usuario.get("mongo_id") or id(usuario)
+        vistos.setdefault(clave, usuario)
+    return list(vistos.values())
 
 
 def construir_tabla_csv(cruce=None):
