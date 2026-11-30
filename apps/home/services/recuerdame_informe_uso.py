@@ -7,7 +7,7 @@ Dos capas:
 
 - ``calcular_informe(datos)``: función pura. Recibe los insumos ya consultados
   (PostHog, API de actividad, formularios, cruce clínico) y devuelve el informe:
-  un bloque por pregunta del investigador, límites de interpretación y las
+  un bloque por pregunta del investigador y las
   tablas restringidas para el CSV.
 - ``generar_informe(date_from, date_to)``: orquesta las consultas y llama a la
   función pura.
@@ -80,16 +80,6 @@ ETIQUETAS_CATEGORIA = {
 }
 
 DIAS_SEMANA = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
-
-LIMITES_INTERPRETACION = (
-    "Los nombres en PostHog están casi ausentes: el vínculo con una persona depende del correo o del horario de la intervención.",
-    "Las franjas con varios participantes no permiten atribuir el uso a una persona; solo se informan agregados.",
-    "No hay ingresos por reconocimiento facial en el histórico: el registro de ese método existe solo desde su despliegue.",
-    "El puntaje de juego llegaba en 0 con la versión anterior de la API y puede incluir sesiones externas (por ejemplo MindStreng) con duración 0; el informe separa el clic de entrada de las sesiones de juego con duración.",
-    "Los registros del chatbot de Telegram usan un identificador de chat sin vínculo con el documento, por lo que quedan fuera del informe.",
-    "Las grabaciones de sesión de PostHog expiran y no se usan como fuente.",
-    "Las cifras son descriptivas, con muestras pequeñas; no permiten inferir causas ni establecer diagnósticos.",
-)
 
 PREGUNTAS = (
     ("adopcion", "Adopción", "¿Cuántos participantes y acompañantes usaron la aplicación, durante cuántos días y con qué adherencia?"),
@@ -1211,7 +1201,7 @@ def _tablas_csv(datos):
 
 
 def calcular_informe(datos):
-    """Función pura: insumos ya consultados → informe (bloques, límites, CSV)."""
+    """Función pura: insumos ya consultados → informe (bloques, CSV)."""
     constructores = (
         _bloque_adopcion,
         _bloque_navegacion,
@@ -1238,7 +1228,6 @@ def calcular_informe(datos):
         "ventana": ventana,
         "resumen": resumen,
         "bloques": bloques,
-        "limites": list(LIMITES_INTERPRETACION),
         "errores": list(datos.get("errores") or []),
         "generado": datos.get("generado") or datetime.now(ZONA).strftime("%Y-%m-%d %H:%M"),
         "min_grupo": MIN_GRUPO,

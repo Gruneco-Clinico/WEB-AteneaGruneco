@@ -269,15 +269,9 @@ class CalcularInformeTests(SimpleTestCase):
         self.assertEqual(ambitos["Franja (grupo)"], 1)
         self.assertEqual(bloques["calidad"]["n"], 3)
 
-    def test_limites_de_interpretacion_obligatorios(self):
-        informe = informe_uso.calcular_informe(_datos())
-        texto = " ".join(informe["limites"]).lower()
-        for fragmento in ("nombres", "franjas", "facial", "puntaje", "chatbot", "grabaciones"):
-            self.assertIn(fragmento, texto)
-
     def test_lenguaje_descriptivo_sin_causalidad(self):
         informe = informe_uso.calcular_informe(_datos())
-        textos = [informe["limites"], [b["lectura"] for b in informe["bloques"]]]
+        textos = [[b["lectura"] for b in informe["bloques"]]]
         plano = " ".join(" ".join(t) for t in textos).lower()
         for palabra in ("efecto de", "causa de", "diagnóstico de", "causó"):
             self.assertNotIn(palabra, plano)
@@ -319,12 +313,13 @@ class RenderTests(SimpleTestCase):
         self.assertIn("&lt;b&gt;", svg)
         self.assertIn("&lt;5", svg)
 
-    def test_html_del_pdf_tiene_membrete_propio_y_limites(self):
+    def test_html_del_pdf_tiene_membrete_propio_y_nota_de_privacidad(self):
         informe = informe_uso.calcular_informe(_datos())
         html = informe_uso_render.render_informe_html(informe)
         self.assertIn("INFORME DE USO Y BIOMARCADORES DIGITALES", html)
         self.assertNotIn("RESUMEN DIGITAL DE ATENCIÓN", html)
-        self.assertIn("Límites de interpretación", html)
+        self.assertNotIn("Límites de interpretación", html)
+        self.assertIn("Regla de privacidad", html)
         for clave in CLAVES_PREGUNTAS:
             self.assertIn(f'id="bloque-{clave}"', html)
         for dato in (NOMBRE_SENSIBLE, CORREO_SENSIBLE, DOCUMENTO_SENSIBLE, "persona-0"):

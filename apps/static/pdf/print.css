@@ -822,11 +822,7 @@ table.tabla-simple th {
   margin: 0 0 8px 0;
 }
 
-.informe-uso .inf-limites {
+.informe-uso .inf-privacidad {
   page-break-inside: avoid;
-}
-
-.informe-uso .inf-limites ul {
-  margin: 0 0 4px 14px;
-  padding: 0;
+  margin-top: 8px;
 }

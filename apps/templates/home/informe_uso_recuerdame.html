@@ -88,7 +88,6 @@
         {% for bloque in informe.bloques %}
         <a href="#bloque-{{ bloque.clave }}" class="mr-3">{{ bloque.titulo }}</a>
         {% endfor %}
-        <a href="#limites-interpretacion">Límites de interpretación</a>
       </nav>
     </div>
 
@@ -96,7 +95,7 @@
       {% include "informe_uso/_bloque.html" with bloque=bloque %}
     {% endfor %}
 
-    {% include "informe_uso/_limites.html" %}
+    {% include "informe_uso/_nota_privacidad.html" %}
   {% endif %}
 
   {% include "includes/footer.html" %}
