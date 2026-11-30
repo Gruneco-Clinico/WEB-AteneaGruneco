@@ -5,6 +5,7 @@
     <tr>
       {% if not modo_pdf %}<td class="inf-numero">{{ bloque.numero }}</td>{% endif %}
       <td class="inf-cabecera-texto">
+        {% if modo_pdf %}<p class="inf-seccion">{{ bloque.titulo }}</p>{% endif %}
         <p class="inf-pregunta">{{ bloque.pregunta }}</p>
         <h3 class="inf-titular">{{ bloque.titular }}</h3>
       </td>
