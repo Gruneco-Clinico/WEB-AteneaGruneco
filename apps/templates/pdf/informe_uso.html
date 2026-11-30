@@ -27,11 +27,11 @@
     </div>
     {% endif %}
 
-    <ol class="inf-historia-lista">
+    <ul class="inf-historia-lista">
       {% for t in informe.titulares %}
-      <li><span class="inf-numero-chico">{{ t.numero }}</span> {{ t.titular }}</li>
+      <li>{{ t.titular }}</li>
       {% endfor %}
-    </ol>
+    </ul>
 
     {% for bloque in informe.bloques %}
       {% include "informe_uso/_bloque.html" with bloque=bloque modo_pdf=True %}
