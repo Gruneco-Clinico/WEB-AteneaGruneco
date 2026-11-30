@@ -253,7 +253,7 @@ def _bloque_adopcion(datos):
     usuarios = datos.get("usuarios") or []
     n = len(usuarios)
     if not n:
-        return _sin_datos("adopcion", "PostHog no devolvió personas con actividad en la ventana.")
+        return _sin_datos("adopcion", "No hubo personas con actividad en la ventana.")
 
     adherencia = [recuerdame_analytics._adherencia_pct(u) for u in usuarios]
     dias_activos = [recuerdame_analytics._entero(u.get("dias_activos")) for u in usuarios]
@@ -261,7 +261,7 @@ def _bloque_adopcion(datos):
     pocas = sum(1 for s in sesiones if s <= 2)
 
     kpis = [
-        _kpi("Personas con actividad", n, "PostHog, ventana de intervenciones"),
+        _kpi("Personas con actividad", n, "ventana de intervenciones"),
         _kpi("Adherencia mediana", texto_mediana(resumen_numerico(adherencia), "%"), f"n = {n}"),
         _kpi("Días activos (mediana)", texto_mediana(resumen_numerico(dias_activos)), f"n = {n}"),
         _kpi("Sesiones (mediana)", texto_mediana(resumen_numerico(sesiones)), f"n = {n}"),
@@ -336,7 +336,7 @@ def _bloque_navegacion(datos):
     usuarios = datos.get("usuarios") or []
     n = len(usuarios)
     if not n:
-        return _sin_datos("navegacion", "PostHog no devolvió personas con actividad en la ventana.")
+        return _sin_datos("navegacion", "No hubo personas con actividad en la ventana.")
 
     secciones = recuerdame_analytics.SECCIONES
     filas = []
@@ -440,7 +440,7 @@ def _bloque_tendencia(datos):
     ventana = datos.get("ventana") or {}
     fechas_interv = [_parse_dia(f) for f in ventana.get("fechas_intervencion") or []]
     if not dau and not fechas_interv:
-        return _sin_datos("tendencia", "No hay serie diaria de PostHog para la ventana.")
+        return _sin_datos("tendencia", "No hay serie diaria para la ventana.")
 
     dias_dau = sorted(_parse_dia(d) for d in dau)
     desde = min(dias_dau) if dias_dau else min(fechas_interv)
@@ -509,7 +509,7 @@ def _bloque_tendencia(datos):
             "Personas activas por día alrededor de cada intervención",
             ["Fecha de intervención", "7 días antes (promedio)", "Día de la intervención", "7 días después (promedio)"],
             filas_alrededor,
-            nota="Serie de toda la cohorte de PostHog; es una descripción temporal, no una comparación causal.",
+            nota="Serie de toda la cohorte; es una descripción temporal, no una comparación causal.",
         ),
     ]
     graficos = [
@@ -574,9 +574,9 @@ def _bloque_friccion(datos):
     filas = datos.get("uso_categoria")
     usuarios = datos.get("usuarios") or []
     if filas is None:
-        return _sin_datos("friccion", "No fue posible consultar los eventos de PostHog (HogQL) en este momento.")
+        return _sin_datos("friccion", "No fue posible consultar los eventos en este momento.")
     if not filas:
-        return _sin_datos("friccion", "PostHog no devolvió eventos para la ventana.")
+        return _sin_datos("friccion", "No hubo eventos en la ventana.")
 
     personas_totales = {f["person_id"] for f in filas}
     n = len(personas_totales)
@@ -633,7 +633,7 @@ def _bloque_friccion(datos):
     else:
         titular = f"{len(con_rageclick)} personas tuvieron rageclicks en la ventana"
     kpis = [
-        _kpi("Personas con eventos", n, "PostHog, ventana de intervenciones"),
+        _kpi("Personas con eventos", n, "ventana de intervenciones"),
         _kpi("Personas con rageclick", len(con_rageclick), porcentaje_personas(len(con_rageclick), n)),
         _kpi(
             "Rageclicks totales",
@@ -751,11 +751,11 @@ def _textos_frecuentes(clics):
 def _bloque_intensidad(datos):
     intensidad = datos.get("intensidad")
     if intensidad is None:
-        return _sin_datos("intensidad", "No fue posible consultar sesiones y clics en PostHog en este momento.")
+        return _sin_datos("intensidad", "No fue posible consultar sesiones y clics en este momento.")
     sesiones = intensidad.get("sesiones") or []
     clics = intensidad.get("clics") or []
     if not sesiones:
-        return _sin_datos("intensidad", "PostHog no devolvió sesiones de RecuérdaMe para la ventana.")
+        return _sin_datos("intensidad", "No hubo sesiones de RecuérdaMe en la ventana.")
 
     personas = {s["person_id"] for s in sesiones}
     n = len(personas)
@@ -812,7 +812,7 @@ def _bloque_intensidad(datos):
         "La duración es el tiempo entre el primer y el último evento de cada sesión; no incluye el tiempo "
         "de lectura posterior al último evento. Las sesiones de un solo evento tienen duración 0 y no entran "
         "en la mediana de duración.",
-        f"Clics: eventos de autocaptura de PostHog. El texto del elemento existe en "
+        f"Clics: eventos de autocaptura. El texto del elemento existe en "
         f"{porcentaje(clics_con_texto, total_clics)} de los clics; el resto no tiene texto.",
         f"Textos: solo se listan botones con clics de al menos {MIN_GRUPO} personas. Se excluyen las "
         "secciones con texto libre o nombres de terceros.",
@@ -1246,7 +1246,7 @@ def _bloque_asistencia(datos):
         kpis=kpis,
         tablas=[
             _tabla(
-                "Adherencia PostHog según asistencia a eventos",
+                "Adherencia según asistencia a eventos",
                 ["Grupo", "Personas", "Adherencia (mediana, p25–p75)"],
                 filas,
                 nota="Descripción; la asistencia y el uso pueden tener causas comunes.",
@@ -1332,7 +1332,7 @@ def _bloque_anosognosia(datos):
         tablas=[
             _tabla(
                 "Uso por grupo de conciencia de enfermedad (AQD)",
-                ["Grupo", "Pacientes con AQD", "Con vínculo individual", "Adherencia PostHog", "Sesiones PostHog", "Días con ingreso"],
+                ["Grupo", "Pacientes con AQD", "Con vínculo individual", "Adherencia", "Sesiones", "Días con ingreso"],
                 filas,
             )
         ],
@@ -1366,17 +1366,17 @@ def _bloque_calidad(datos):
     n_franja = por_scope.get("franja", 0)
     if n_paciente == 0:
         titular = (
-            f"Ninguna de las {total} sesiones de intervención tiene vínculo individual con PostHog; "
+            f"Ninguna de las {total} sesiones de intervención tiene vínculo individual; "
             f"{n_franja} solo se cruzan por franja horaria"
         )
     else:
         titular = (
             f"{porcentaje(n_paciente, total)} de las {total} sesiones de intervención "
-            "tiene vínculo individual con PostHog"
+            "tiene vínculo individual"
         )
     lectura = (
-        f"De {total} sesiones de intervención, {por_scope.get('paciente', 0)} ({porcentaje(por_scope.get('paciente', 0), total)}) "
-        f"se vincularon individualmente con PostHog y {con_rm} ({porcentaje(con_rm, total)}) con una cuenta de RecuérdaMe."
+        f"De {total} sesiones de intervención, {n_paciente} ({porcentaje(n_paciente, total)}) "
+        f"tienen vínculo individual y {con_rm} ({porcentaje(con_rm, total)}) tienen una cuenta de RecuérdaMe."
     )
     return _bloque(
         "calidad",
@@ -1543,7 +1543,7 @@ def calcular_informe(datos):
     resumen = [
         _kpi("Ventana de intervenciones", f"{ventana.get('inicio', SIN_DATO)} a {ventana.get('fin', SIN_DATO)}"),
         _kpi("Fechas de intervención", len(fechas)),
-        _kpi("Personas con actividad (PostHog)", len(datos.get("usuarios") or [])),
+        _kpi("Personas con actividad", len(datos.get("usuarios") or [])),
         _kpi("Pacientes en el examen", (cruce.get("kpis") or {}).get("pacientes", SIN_DATO)),
     ]
     titulares = [
