@@ -20,7 +20,9 @@ con ``dict(zip(columns, fila))``.
 Los errores de PostHog se registran en el log y se elevan como
 ``RecuerdameAnalyticsError`` con un mensaje seguro para mostrar en el navegador.
 """
+import hashlib
 import logging
+import re
 import statistics
 import unicodedata
 from datetime import datetime, timedelta
@@ -328,15 +330,13 @@ def _parse_ts_bogota(valor):
     return dt.astimezone(ZONA_HORARIA)
 
 
-def obtener_actividad_personas(date_from, date_to):
-    """Actividad RecuérdaMe por persona en el periodo (timestamps Bogotá).
+def _condiciones_eventos_recuerdame(date_from, date_to):
+    """Cláusulas WHERE HogQL comunes: rango, host RecuérdaMe, sin bots ni staff.
 
-    Cada fila: ``{"person_id": str, "timestamp": datetime}`` ya filtrada de
-    bots, staff (por dominio de email de persona) y denylist de person_id.
-    Una sola query HogQL del rango; el cruce filtra por franja en memoria.
+    Devuelve ``(host, condiciones_sql)``; las condiciones empiezan en ``timestamp``
+    y no incluyen la palabra ``WHERE``.
     """
     host = _host_recuerdame().replace("'", "")
-    # Escapar comillas simples en dominios para HogQL
     dominios = sorted(dominios_staff())
     if dominios:
         conds = " OR ".join(
@@ -348,13 +348,7 @@ def obtener_actividad_personas(date_from, date_to):
     else:
         filtro_staff = ""
 
-    # Truncar a minuto para reducir filas sin perder cruce por franja (±15 min).
-    sql = f"""
-SELECT
-  toString(person_id) AS person_id,
-  toTimeZone(toStartOfMinute(timestamp), 'America/Bogota') AS ts
-FROM events
-WHERE
+    condiciones = f"""
   timestamp >= toDateTime('{date_from} 00:00:00', 'America/Bogota')
   AND timestamp < toDateTime('{date_to} 00:00:00', 'America/Bogota') + INTERVAL 1 DAY
   AND (
@@ -367,7 +361,27 @@ WHERE
   AND coalesce(properties.$raw_user_agent, '') NOT ILIKE '%bot%'
   AND coalesce(properties.$raw_user_agent, '') NOT ILIKE '%crawl%'
   AND coalesce(properties.$raw_user_agent, '') NOT ILIKE '%spider%'
-  {filtro_staff}
+  {filtro_staff}""".strip()
+    return host, condiciones
+
+
+def obtener_actividad_personas(date_from, date_to):
+    """Actividad RecuérdaMe por persona en el periodo (timestamps Bogotá).
+
+    Cada fila: ``{"person_id": str, "timestamp": datetime}`` ya filtrada de
+    bots, staff (por dominio de email de persona) y denylist de person_id.
+    Una sola query HogQL del rango; el cruce filtra por franja en memoria.
+    """
+    host, condiciones = _condiciones_eventos_recuerdame(date_from, date_to)
+
+    # Truncar a minuto para reducir filas sin perder cruce por franja (±15 min).
+    sql = f"""
+SELECT
+  toString(person_id) AS person_id,
+  toTimeZone(toStartOfMinute(timestamp), 'America/Bogota') AS ts
+FROM events
+WHERE
+  {condiciones}
 GROUP BY person_id, ts
 ORDER BY ts
 LIMIT 200000
@@ -386,6 +400,123 @@ LIMIT 200000
             continue
         actividad.append({"person_id": pid, "timestamp": ts})
     return actividad
+
+
+# Categorías de ruta (``$pathname``) para fricción y uso por módulo. El orden
+# importa: gana la primera coincidencia. Claves de sección = ``SECCIONES``.
+CATEGORIAS_RUTA = (
+    ("login", ("/login", "/facial-biometrics")),
+    ("registro", ("/register",)),
+    ("recuperacion", ("/recuperar-contrasena", "/nueva-contrasena")),
+    ("poli_juego", ("poli-juego", "dashboard-games")),
+    ("fortalece_tu_mente", ("fortalece-tu-mente",)),
+    ("hazlo_consciente", ("hazlo-consciente",)),
+    ("pasatiempos", ("pasatiempos",)),
+    ("encuentros", ("encuentros",)),
+    ("informacion_salud", ("informacion-salud",)),
+    ("nutricion", ("nutricion",)),
+    ("sintomas", ("sintomas",)),
+    ("cambios_cognitivos", ("cambios-cognitivos",)),
+    ("cuidados", ("cuidados", "como-me-cuido")),
+    ("comunicacion", ("comunicacion",)),
+    ("companion", ("/companion",)),
+    ("modulos", ("modulo-", "module-", "no-acepta-ayuda")),
+    ("diario", ("functional-diary",)),
+    ("feedback", ("feedback", "retroalimentacion")),
+)
+CATEGORIA_OTRA = "otra"
+CATEGORIAS_ACCESO = ("login", "registro", "recuperacion")
+
+_FECHA_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _sql_categoria_ruta():
+    """Expresión HogQL ``multiIf`` que clasifica ``$pathname`` en ``CATEGORIAS_RUTA``."""
+    ramas = []
+    for clave, patrones in CATEGORIAS_RUTA:
+        condicion = " OR ".join(
+            f"positionCaseInsensitive(coalesce(properties.$pathname, ''), '{patron}') > 0"
+            for patron in patrones
+        )
+        ramas.append(f"{condicion}, '{clave}'")
+    return "multiIf(" + ", ".join(ramas) + f", '{CATEGORIA_OTRA}')"
+
+
+def _normalizar_filas_uso(filas_raw):
+    denegados = person_id_denylist()
+    filas = []
+    for fila in filas_raw:
+        pid = str(fila.get("person_id") or "").strip()
+        if not pid or pid.lower() in denegados:
+            continue
+        filas.append(
+            {
+                "person_id": pid,
+                "categoria": str(fila.get("categoria") or CATEGORIA_OTRA),
+                "hora": _entero(fila.get("hora")) if "hora" in fila else None,
+                "vistas": _entero(fila.get("vistas")),
+                "rageclicks": _entero(fila.get("rageclicks")),
+                "salidas": _entero(fila.get("salidas")),
+                "sesiones": _entero(fila.get("sesiones")),
+            }
+        )
+    return filas
+
+
+def obtener_uso_por_categoria(date_from, date_to):
+    """Uso por persona y categoría de ruta en el periodo (HogQL).
+
+    Una fila por ``(person_id, categoria)`` con vistas, rageclicks, salidas
+    (``$pageleave``) y sesiones. Base de las secciones de navegación y fricción.
+    """
+    host, condiciones = _condiciones_eventos_recuerdame(date_from, date_to)
+    sql = f"""
+SELECT
+  toString(person_id) AS person_id,
+  {_sql_categoria_ruta()} AS categoria,
+  countIf(event = '$pageview') AS vistas,
+  countIf(event = '$rageclick') AS rageclicks,
+  countIf(event = '$pageleave') AS salidas,
+  count(DISTINCT properties.$session_id) AS sesiones
+FROM events
+WHERE
+  {condiciones}
+GROUP BY person_id, categoria
+LIMIT 100000
+""".strip()
+    clave = f"recuerdame_uso_categoria:{date_from}:{date_to}:{host}"
+    return _normalizar_filas_uso(_ejecutar_hogql(sql, cache_key=clave))
+
+
+def obtener_uso_en_intervenciones(date_from, date_to, fechas):
+    """Vistas por persona, categoría y hora (Bogotá) solo en los días de intervención.
+
+    ``fechas``: iterable de ``YYYY-MM-DD`` (fechas del examen de intervención).
+    """
+    dias = sorted({str(f)[:10] for f in (fechas or []) if _FECHA_ISO.match(str(f)[:10])})
+    if not dias:
+        return []
+    host, condiciones = _condiciones_eventos_recuerdame(date_from, date_to)
+    lista_dias = ", ".join(f"toDate('{d}')" for d in dias)
+    sql = f"""
+SELECT
+  toString(person_id) AS person_id,
+  {_sql_categoria_ruta()} AS categoria,
+  toHour(toTimeZone(timestamp, 'America/Bogota')) AS hora,
+  countIf(event = '$pageview') AS vistas,
+  countIf(event = '$rageclick') AS rageclicks,
+  countIf(event = '$pageleave') AS salidas,
+  count(DISTINCT properties.$session_id) AS sesiones
+FROM events
+WHERE
+  {condiciones}
+  AND toDate(toTimeZone(timestamp, 'America/Bogota')) IN ({lista_dias})
+GROUP BY person_id, categoria, hora
+LIMIT 100000
+""".strip()
+    huella = hashlib.sha1(",".join(dias).encode()).hexdigest()[:12]
+    clave = f"recuerdame_uso_interv:{date_from}:{date_to}:{host}:{huella}"
+    return _normalizar_filas_uso(_ejecutar_hogql(sql, cache_key=clave))
 
 
 def indice_usuarios_por_person_id(usuarios):

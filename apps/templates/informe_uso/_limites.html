@@ -1,0 +1,10 @@
+<section class="inf-bloque inf-limites" id="limites-interpretacion">
+  <h3 class="inf-titulo">Límites de interpretación</h3>
+  <ul>
+    {% for limite in informe.limites %}<li>{{ limite }}</li>{% endfor %}
+  </ul>
+  <p class="inf-nota">
+    Regla de privacidad: con menos de {{ informe.min_grupo }} personas en un grupo la métrica se suprime
+    («{{ texto_suprimido }}»). El informe no incluye nombres, correos ni documentos.
+  </p>
+</section>

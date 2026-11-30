@@ -700,3 +700,133 @@ table.tabla-simple th {
   border: 1px solid #000;
   text-align: left;
 }
+
+/* ----- Informe de uso y biomarcadores RecuérdaMe (investigación) ----- */
+.informe-uso .inf-meta {
+  font-size: 8pt;
+  margin: 0 0 6px 0;
+}
+
+.informe-uso .inf-bloque {
+  margin: 0 0 12px 0;
+}
+
+.informe-uso .inf-titulo {
+  background-color: #4a7a63;
+  color: #fff;
+  font-size: 9.5pt;
+  padding: 3px 6px;
+  margin: 0 0 4px 0;
+  page-break-after: avoid;
+}
+
+.informe-uso .inf-estado,
+.informe-uso .inf-n {
+  float: right;
+  font-size: 7pt;
+  font-weight: normal;
+  margin-left: 8px;
+}
+
+.informe-uso .inf-pregunta {
+  font-style: italic;
+  margin: 0 0 3px 0;
+  page-break-after: avoid;
+}
+
+.informe-uso .inf-lectura {
+  margin: 0 0 5px 0;
+}
+
+.informe-uso .inf-kpis {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 6px 0;
+  table-layout: fixed;
+}
+
+.informe-uso .inf-kpis td {
+  border: 1px solid #999;
+  padding: 3px 5px;
+  vertical-align: top;
+}
+
+.informe-uso .inf-kpi-valor {
+  display: block;
+  font-size: 10pt;
+  font-weight: bold;
+}
+
+.informe-uso .inf-kpi-etiqueta {
+  display: block;
+  font-size: 7pt;
+  color: #333;
+}
+
+.informe-uso .inf-kpi-detalle {
+  display: block;
+  font-size: 6.5pt;
+  color: #666;
+}
+
+.informe-uso .inf-grafico {
+  margin: 4px 0 6px 0;
+  page-break-inside: avoid;
+}
+
+.informe-uso .inf-grafico figcaption,
+.informe-uso .inf-tabla-titulo {
+  font-weight: bold;
+  font-size: 8pt;
+  margin: 4px 0 2px 0;
+}
+
+.informe-uso .inf-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 4px 0;
+}
+
+.informe-uso .inf-tabla th,
+.informe-uso .inf-tabla td {
+  border: 1px solid #999;
+  padding: 2px 4px;
+  font-size: 7.5pt;
+  text-align: left;
+}
+
+.informe-uso .inf-tabla th {
+  background-color: #e6efe9;
+}
+
+.informe-uso .inf-tabla tr {
+  page-break-inside: avoid;
+}
+
+.informe-uso .inf-suprimido {
+  color: #777;
+  font-style: italic;
+}
+
+.informe-uso .inf-nota {
+  font-size: 7pt;
+  color: #555;
+  margin: 1px 0 4px 0;
+}
+
+.informe-uso .inf-aviso {
+  border: 1px solid #b58900;
+  background-color: #fff8e1;
+  padding: 3px 6px;
+  font-size: 7.5pt;
+  margin: 0 0 8px 0;
+}
+
+.informe-uso .inf-limites {
+  page-break-inside: avoid;
+}
+
+.informe-uso .inf-limites ul {
+  margin: 0 0 4px 14px;
+  padding: 0;
+}

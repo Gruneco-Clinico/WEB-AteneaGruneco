@@ -1,0 +1,113 @@
+{% extends 'layouts/base.html' %}
+{% load static %}
+
+{% block stylesheets %}
+<style>
+  .inf-bloque { background: #fff; border-radius: .375rem; box-shadow: 0 0 2rem 0 rgba(136,152,170,.15); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
+  .inf-titulo { font-size: 1.1rem; margin-bottom: .25rem; }
+  .inf-estado { float: right; font-size: .7rem; font-weight: 600; padding: .15rem .5rem; border-radius: .5rem; margin-left: .5rem; }
+  .inf-estado-ok { background: #d4edda; color: #155724; }
+  .inf-estado-parcial { background: #fff3cd; color: #856404; }
+  .inf-estado-pendiente_api { background: #e2e3e5; color: #383d41; }
+  .inf-estado-sin_datos { background: #f8d7da; color: #721c24; }
+  .inf-n { float: right; font-size: .75rem; color: #8898aa; }
+  .inf-pregunta { color: #8898aa; font-style: italic; }
+  .inf-kpis { width: 100%; table-layout: fixed; margin-bottom: 1rem; }
+  .inf-kpis td { vertical-align: top; padding: .5rem .75rem; border: 1px solid #e9ecef; }
+  .inf-kpi-valor { display: block; font-size: 1.25rem; font-weight: 600; }
+  .inf-kpi-etiqueta { display: block; font-size: .75rem; color: #525f7f; }
+  .inf-kpi-detalle { display: block; font-size: .7rem; color: #8898aa; }
+  .inf-grafico { margin: 1rem 0; max-width: 100%; overflow: hidden; }
+  .inf-grafico svg { max-width: 100%; height: auto; }
+  .inf-tabla-titulo { font-weight: 600; margin: 1rem 0 .25rem; }
+  .inf-tabla-wrap { max-width: 100%; overflow-x: auto; }
+  .inf-suprimido { color: #8898aa; font-style: italic; }
+  .inf-nota { font-size: .75rem; color: #8898aa; }
+  .inf-filtro { display: flex; gap: .5rem; align-items: center; max-width: 360px; margin-bottom: .5rem; }
+</style>
+{% endblock stylesheets %}
+
+{% block content %}
+<div class="header bg-primary pb-6">
+  <div class="container-fluid">
+    <div class="header-body">
+      <div class="row align-items-center py-4">
+        <div class="col-lg-6 col-12">
+          <h6 class="h2 text-white d-inline-block mb-0">GRUNECO</h6>
+          <nav aria-label="breadcrumb" class="d-none d-md-inline-block ml-md-4">
+            <ol class="breadcrumb breadcrumb-links breadcrumb-dark">
+              <li class="breadcrumb-item"><a href="#"><i class="fas fa-home"></i></a></li>
+              <li class="breadcrumb-item"><a href="{% url 'estadisticas' %}">RecuérdaMe — investigación</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Informe de uso</li>
+            </ol>
+          </nav>
+        </div>
+        <div class="col-lg-6 col-12 text-lg-right mt-3 mt-lg-0">
+          <a href="{% url 'informe_uso_pdf' %}{{ query }}" class="btn btn-sm btn-neutral"><i class="fas fa-file-pdf"></i> PDF</a>
+          <a href="{% url 'informe_uso_csv' %}{{ query }}" class="btn btn-sm btn-neutral"><i class="fas fa-file-csv"></i> CSV restringido</a>
+        </div>
+      </div>
+
+      <form method="get" class="form-inline text-white mb-3">
+        <label class="mr-2" for="date_from">Desde</label>
+        <input type="date" class="form-control form-control-sm mr-3" id="date_from" name="date_from" value="{{ date_from }}">
+        <label class="mr-2" for="date_to">Hasta</label>
+        <input type="date" class="form-control form-control-sm mr-3" id="date_to" name="date_to" value="{{ date_to }}">
+        <button type="submit" class="btn btn-sm btn-neutral">Aplicar ventana</button>
+        <a href="{% url 'informe_uso' %}" class="btn btn-sm btn-link text-white">Ventana completa del examen</a>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="container-fluid mt--6">
+  {% if error %}
+  <div class="alert alert-warning">{{ error }}</div>
+  {% endif %}
+
+  {% if informe %}
+    {% if informe.errores %}
+    <div class="alert alert-warning">
+      <strong>Datos incompletos:</strong>
+      {% for e in informe.errores %}<span>{{ e }}</span> {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="inf-bloque">
+      <table class="inf-kpis">
+        <tr>
+          {% for kpi in informe.resumen %}
+          <td>
+            <span class="inf-kpi-valor">{{ kpi.valor }}</span>
+            <span class="inf-kpi-etiqueta">{{ kpi.etiqueta }}</span>
+          </td>
+          {% endfor %}
+        </tr>
+      </table>
+      <nav class="small">
+        {% for bloque in informe.bloques %}
+        <a href="#bloque-{{ bloque.clave }}" class="mr-3">{{ bloque.titulo }}</a>
+        {% endfor %}
+        <a href="#limites-interpretacion">Límites de interpretación</a>
+      </nav>
+    </div>
+
+    {% for bloque in informe.bloques %}
+      {% include "informe_uso/_bloque.html" with bloque=bloque %}
+    {% endfor %}
+
+    {% include "informe_uso/_limites.html" %}
+  {% endif %}
+
+  {% include "includes/footer.html" %}
+</div>
+{% endblock content %}
+
+{% block javascripts %}
+<script src="{% static 'assets/js/recuerdame-dashboard.js' %}"></script>
+<script>
+  document.querySelectorAll("[data-filter-root]").forEach(function (root) {
+    if (window.RecuerdameDash) RecuerdameDash.initTableFilters(root);
+  });
+</script>
+{% endblock javascripts %}

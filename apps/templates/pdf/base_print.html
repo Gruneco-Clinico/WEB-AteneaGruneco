@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>Historia Clínica</title>
+  <title>{{ titulo_documento|default:"Historia Clínica" }}</title>
   <style>{{ print_css }}</style>
   {% for css_url in ver_css_urls %}
   <link rel="stylesheet" href="{{ css_url }}">
