@@ -4,34 +4,60 @@
 {% block stylesheets %}
 <style>
   .inf-bloque { background: #fff; border-radius: .375rem; box-shadow: 0 0 2rem 0 rgba(136,152,170,.15); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
-  .inf-titulo { font-size: 1.1rem; margin-bottom: .25rem; }
-  .inf-estado { float: right; font-size: .7rem; font-weight: 600; padding: .15rem .5rem; border-radius: .5rem; margin-left: .5rem; }
+  .inf-cabecera { width: 100%; margin-bottom: .75rem; }
+  .inf-cabecera td { vertical-align: top; padding: 0; }
+  .inf-numero { font-size: 1.75rem; font-weight: 700; color: #2f6f57; line-height: 1; width: 3rem; }
+  .inf-cabecera-texto { padding-right: 1rem !important; }
+  .inf-cabecera-meta { width: 1%; white-space: nowrap; text-align: right; }
+  .inf-pregunta { color: #8898aa; font-style: italic; font-size: .85rem; margin: 0 0 .25rem; }
+  .inf-titular { font-size: 1.25rem; font-weight: 600; color: #32325d; margin: 0; line-height: 1.3; }
+  .inf-estado { display: inline-block; font-size: .7rem; font-weight: 600; padding: .15rem .5rem; border-radius: .5rem; }
   .inf-estado-ok { background: #d4edda; color: #155724; }
   .inf-estado-parcial { background: #fff3cd; color: #856404; }
   .inf-estado-pendiente_api { background: #e2e3e5; color: #383d41; }
   .inf-estado-sin_datos { background: #f8d7da; color: #721c24; }
-  .inf-n { float: right; font-size: .75rem; color: #8898aa; }
-  .inf-pregunta { color: #8898aa; font-style: italic; }
-  .inf-kpis { width: 100%; table-layout: fixed; margin-bottom: 1rem; }
-  .inf-kpis td { vertical-align: top; padding: .5rem .75rem; border: 1px solid #e9ecef; }
-  .inf-kpi-valor { display: block; font-size: 1.25rem; font-weight: 600; }
-  .inf-kpi-etiqueta { display: block; font-size: .75rem; color: #525f7f; }
-  .inf-kpi-detalle { display: block; font-size: .7rem; color: #8898aa; }
-  .inf-grafico { margin: 1rem 0; max-width: 100%; overflow: hidden; }
+  .inf-n { display: block; font-size: .75rem; color: #8898aa; margin-top: .25rem; }
+  .inf-kpis { width: 100%; table-layout: fixed; margin-bottom: 1rem; border-collapse: separate; border-spacing: .5rem 0; }
+  .inf-kpis td { vertical-align: top; padding: .5rem .75rem; border: 1px solid #e9ecef; border-radius: .375rem; }
+  .inf-kpi-valor { display: block; font-size: 1.35rem; font-weight: 700; color: #32325d; }
+  .inf-kpi-etiqueta { display: block; font-size: .8rem; color: #525f7f; }
+  .inf-kpi-detalle { display: block; font-size: .72rem; color: #8898aa; }
+  .inf-cuerpo { width: 100%; }
+  .inf-cuerpo > tbody > tr > td { vertical-align: top; }
+  .inf-cuerpo-graficos { width: 60%; padding-right: 1.25rem; }
+  .inf-cuerpo-lectura { width: 40%; }
+  .inf-cuerpo-lectura.inf-solo-lectura { width: 100%; }
+  .inf-lectura { font-size: .95rem; color: #525f7f; line-height: 1.5; }
+  .inf-grafico { margin: 0 0 1rem; max-width: 100%; }
+  .inf-grafico figcaption { font-size: .8rem; font-weight: 600; color: #525f7f; margin-bottom: .25rem; }
   .inf-grafico svg { max-width: 100%; height: auto; }
+  .inf-detalles { margin-top: 1rem; border-top: 1px solid #e9ecef; padding-top: .75rem; }
+  .inf-detalles > summary { cursor: pointer; font-weight: 600; color: #5e72e4; }
   .inf-tabla-titulo { font-weight: 600; margin: 1rem 0 .25rem; }
   .inf-tabla-wrap { max-width: 100%; overflow-x: auto; }
   .inf-suprimido { color: #8898aa; font-style: italic; }
-  .inf-nota { font-size: .75rem; color: #8898aa; }
+  .inf-nota { font-size: .75rem; color: #8898aa; margin-top: .25rem; }
   .inf-filtro { display: flex; gap: .5rem; align-items: center; max-width: 360px; margin-bottom: .5rem; }
+  .inf-historia-titulo { font-size: 1rem; font-weight: 600; color: #32325d; margin: 0 0 .5rem; }
+  .inf-historia-lista { padding-left: 0; list-style: none; margin: 0; }
+  .inf-historia-lista li { padding: .4rem 0; border-bottom: 1px solid #f1f3f6; }
+  .inf-historia-lista li:last-child { border-bottom: 0; }
+  .inf-historia-lista a { color: #32325d; font-weight: 500; }
+  .inf-historia-lista a:hover { color: #2f6f57; }
+  .inf-numero-chico { display: inline-block; min-width: 1.75rem; color: #2f6f57; font-weight: 700; }
+  @media (max-width: 767px) {
+    .inf-cuerpo, .inf-cuerpo > tbody, .inf-cuerpo > tbody > tr, .inf-cuerpo > tbody > tr > td { display: block; width: 100%; }
+    .inf-cuerpo-graficos { padding-right: 0; }
+    .inf-cabecera-meta { display: none; }
+  }
 </style>
 {% endblock stylesheets %}
 
 {% block content %}
-<div class="header bg-primary pb-6">
+<div class="header bg-primary pb-4">
   <div class="container-fluid">
     <div class="header-body">
-      <div class="row align-items-center py-4">
+      <div class="row align-items-center py-3">
         <div class="col-lg-6 col-12">
           <h6 class="h2 text-white d-inline-block mb-0">GRUNECO</h6>
           <nav aria-label="breadcrumb" class="d-none d-md-inline-block ml-md-4">
@@ -48,7 +74,7 @@
         </div>
       </div>
 
-      <form method="get" class="form-inline text-white mb-3">
+      <form method="get" class="form-inline text-white">
         <label class="mr-2" for="date_from">Desde</label>
         <input type="date" class="form-control form-control-sm mr-3" id="date_from" name="date_from" value="{{ date_from }}">
         <label class="mr-2" for="date_to">Hasta</label>
@@ -60,7 +86,7 @@
   </div>
 </div>
 
-<div class="container-fluid mt--6">
+<div class="container-fluid mt-4">
   {% if error %}
   <div class="alert alert-warning">{{ error }}</div>
   {% endif %}
@@ -84,11 +110,12 @@
           {% endfor %}
         </tr>
       </table>
-      <nav class="small">
-        {% for bloque in informe.bloques %}
-        <a href="#bloque-{{ bloque.clave }}" class="mr-3">{{ bloque.titulo }}</a>
+      <h2 class="inf-historia-titulo">Lo que cuentan los datos</h2>
+      <ol class="inf-historia-lista">
+        {% for t in informe.titulares %}
+        <li><a href="#bloque-{{ t.clave }}"><span class="inf-numero-chico">{{ t.numero }}</span>{{ t.titular }}</a></li>
         {% endfor %}
-      </nav>
+      </ol>
     </div>
 
     {% for bloque in informe.bloques %}

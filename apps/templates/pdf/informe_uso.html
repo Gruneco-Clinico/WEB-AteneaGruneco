@@ -27,8 +27,15 @@
     </div>
     {% endif %}
 
+    <h2 class="inf-historia-titulo">Lo que cuentan los datos</h2>
+    <ol class="inf-historia-lista">
+      {% for t in informe.titulares %}
+      <li><span class="inf-numero-chico">{{ t.numero }}</span> {{ t.titular }}</li>
+      {% endfor %}
+    </ol>
+
     {% for bloque in informe.bloques %}
-      {% include "informe_uso/_bloque.html" with bloque=bloque %}
+      {% include "informe_uso/_bloque.html" with bloque=bloque modo_pdf=True %}
     {% endfor %}
 
     {% include "informe_uso/_nota_privacidad.html" %}

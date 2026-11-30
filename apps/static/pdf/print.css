@@ -711,22 +711,105 @@ table.tabla-simple th {
   margin: 0 0 12px 0;
 }
 
-.informe-uso .inf-titulo {
-  background-color: #4a7a63;
-  color: #fff;
-  font-size: 9.5pt;
-  padding: 3px 6px;
+.informe-uso .inf-historia-titulo {
+  font-size: 10pt;
+  margin: 8px 0 3px 0;
+  color: #2f6f57;
+}
+
+.informe-uso .inf-historia-lista {
+  margin: 0 0 8px 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 8pt;
+}
+
+.informe-uso .inf-historia-lista li {
+  margin: 0 0 2px 0;
+}
+
+.informe-uso .inf-numero-chico {
+  color: #2f6f57;
+  font-weight: bold;
+  display: inline-block;
+  min-width: 18px;
+}
+
+.informe-uso .inf-cabecera {
+  width: 100%;
+  border-collapse: collapse;
   margin: 0 0 4px 0;
+  page-break-inside: avoid;
   page-break-after: avoid;
 }
 
-.informe-uso .inf-estado,
-.informe-uso .inf-n {
-  float: right;
+.informe-uso .inf-cabecera td {
+  vertical-align: top;
+  padding: 0;
+}
+
+.informe-uso .inf-cabecera .inf-numero {
+  font-size: 16pt;
+  font-weight: bold;
+  color: #2f6f57;
+  width: 34px;
+}
+
+.informe-uso .inf-cabecera-texto {
+  padding-right: 8px;
+}
+
+.informe-uso .inf-cabecera-meta {
+  width: 70px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.informe-uso .inf-titular {
+  font-size: 11pt;
+  margin: 0;
+  color: #1f2d3d;
+  line-height: 1.25;
+}
+
+.informe-uso .inf-cuerpo {
+  width: 100%;
+  border-collapse: collapse;
+  page-break-inside: avoid;
+}
+
+.informe-uso .inf-cuerpo td {
+  vertical-align: top;
+  padding: 0;
+}
+
+.informe-uso .inf-cuerpo-graficos {
+  width: 62%;
+  padding-right: 10px !important;
+}
+
+.informe-uso .inf-cuerpo-lectura {
+  width: 38%;
+}
+
+.informe-uso .inf-cuerpo-lectura.inf-solo-lectura {
+  width: 100%;
+}
+
+.informe-uso .inf-estado {
   font-size: 7pt;
   font-weight: normal;
-  margin-left: 8px;
+  padding: 1px 5px;
+  border: 1px solid #999;
 }
+
+.informe-uso .inf-n {
+  display: block;
+  font-size: 7pt;
+  color: #555;
+  margin-top: 3px;
+}
+
 
 .informe-uso .inf-pregunta {
   font-style: italic;
@@ -779,6 +862,8 @@ table.tabla-simple th {
   font-weight: bold;
   font-size: 8pt;
   margin: 4px 0 2px 0;
+  page-break-after: avoid;
+  break-after: avoid;
 }
 
 .informe-uso .inf-tabla {

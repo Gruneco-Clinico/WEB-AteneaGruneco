@@ -21,9 +21,11 @@ from .recuerdame_informe_uso import MIN_GRUPO, SIN_DATO
 
 logger = logging.getLogger(__name__)
 
-COLOR_BARRA = "#5e72e4"
+COLOR_BARRA = "#a9b8c9"
+COLOR_DESTACADO = "#2f6f57"
 COLOR_TEXTO = "#32325d"
-COLOR_SUPRIMIDO = "#adb5bd"
+COLOR_SUPRIMIDO = "#dee2e6"
+LARGO_ETIQUETA = 26
 
 SECCIONES_CSV = (
     ("pacientes", "Pacientes con vínculo individual de alta confianza"),
@@ -45,8 +47,13 @@ def _fmt_valor(valor):
     return str(valor)
 
 
-def svg_barras_verticales(etiquetas, valores, ancho=560, alto=190):
-    """Barras verticales. Un valor ``None`` se dibuja como barra suprimida, sin valor."""
+def _recortar(etiqueta):
+    texto = str(etiqueta)
+    return texto if len(texto) <= LARGO_ETIQUETA else texto[: LARGO_ETIQUETA - 1] + "…"
+
+
+def svg_barras_verticales(etiquetas, valores, ancho=560, alto=210, destacados=()):
+    """Barras verticales. ``destacados`` se dibujan en color; ``None`` es barra suprimida, sin valor."""
     n = len(etiquetas)
     if not n:
         return ""
@@ -69,7 +76,7 @@ def svg_barras_verticales(etiquetas, valores, ancho=560, alto=190):
             alto_barra, color = 4, COLOR_SUPRIMIDO
         else:
             alto_barra = area_h * (valor / maximo) if valor else 0
-            color = COLOR_BARRA
+            color = COLOR_DESTACADO if i in destacados else COLOR_BARRA
         y = base - alto_barra
         if alto_barra > 0:
             partes.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{grosor:.1f}" height="{alto_barra:.1f}" fill="{color}"/>')
@@ -86,30 +93,34 @@ def svg_barras_verticales(etiquetas, valores, ancho=560, alto=190):
     return mark_safe("".join(partes))
 
 
-def svg_barras_horizontales(etiquetas, valores, ancho=560, fila=16):
-    """Barras horizontales con etiqueta a la izquierda."""
+def svg_barras_horizontales(etiquetas, valores, ancho=560, fila=22, destacados=()):
+    """Barras horizontales con etiqueta a la izquierda; ``destacados`` en color."""
     n = len(etiquetas)
     if not n:
         return ""
-    margen_izq, margen_der = 150, 40
+    margen_izq, margen_der = 190, 46
     alto = n * fila + 8
     area_w = ancho - margen_izq - margen_der
     maximo = max((v for v in valores if v), default=0) or 1
     partes = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {ancho} {alto}" '
-        f'width="{ancho}" height="{alto}" role="img" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="8">'
+        f'width="{ancho}" height="{alto}" role="img" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11">'
     ]
     for i, (etiqueta, valor) in enumerate(zip(etiquetas, valores)):
         y = 4 + i * fila
         largo = 3 if valor is None else area_w * (valor / maximo) if valor else 0
-        color = COLOR_SUPRIMIDO if valor is None else COLOR_BARRA
+        if valor is None:
+            color = COLOR_SUPRIMIDO
+        else:
+            color = COLOR_DESTACADO if i in destacados else COLOR_BARRA
         partes.append(
-            f'<text x="{margen_izq - 6}" y="{y + 10}" text-anchor="end" fill="{COLOR_TEXTO}">{escape(str(etiqueta))}</text>'
+            f'<text x="{margen_izq - 8}" y="{y + 14}" text-anchor="end" fill="{COLOR_TEXTO}">'
+            f"{escape(_recortar(etiqueta))}</text>"
         )
         if largo > 0:
-            partes.append(f'<rect x="{margen_izq}" y="{y + 2}" width="{largo:.1f}" height="{fila - 6}" fill="{color}"/>')
+            partes.append(f'<rect x="{margen_izq}" y="{y + 3}" width="{largo:.1f}" height="{fila - 6}" fill="{color}"/>')
         partes.append(
-            f'<text x="{margen_izq + largo + 4:.1f}" y="{y + 10}" fill="{COLOR_TEXTO}">{escape(_fmt_valor(valor))}</text>'
+            f'<text x="{margen_izq + largo + 5:.1f}" y="{y + 14}" fill="{COLOR_TEXTO}">{escape(_fmt_valor(valor))}</text>'
         )
     partes.append("</svg>")
     return mark_safe("".join(partes))
@@ -117,9 +128,10 @@ def svg_barras_horizontales(etiquetas, valores, ancho=560, fila=16):
 
 def svg_grafico(grafico):
     """SVG para un gráfico del informe (``tipo`` = ``barras_verticales`` | ``barras_horizontales``)."""
+    destacados = grafico.get("destacados") or ()
     if grafico["tipo"] == "barras_horizontales":
-        return svg_barras_horizontales(grafico["etiquetas"], grafico["valores"])
-    return svg_barras_verticales(grafico["etiquetas"], grafico["valores"])
+        return svg_barras_horizontales(grafico["etiquetas"], grafico["valores"], destacados=destacados)
+    return svg_barras_verticales(grafico["etiquetas"], grafico["valores"], destacados=destacados)
 
 
 def con_svg(informe):

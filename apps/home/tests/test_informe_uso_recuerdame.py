@@ -322,6 +322,37 @@ class CalcularInformeTests(SimpleTestCase):
         self.assertEqual(ambitos["Franja (grupo)"], 1)
         self.assertEqual(bloques["calidad"]["n"], 3)
 
+    def test_cada_bloque_con_datos_tiene_titular_propio(self):
+        informe, bloques = self._bloques(_datos())
+        for clave, bloque in bloques.items():
+            if bloque["estado"] in (informe_uso.ESTADO_PENDIENTE, informe_uso.ESTADO_SIN_DATOS):
+                continue
+            self.assertTrue(bloque["titular"], clave)
+            self.assertNotEqual(bloque["titular"], bloque["titulo"], clave)
+            self.assertRegex(bloque["numero"], r"^\d{2}$")
+
+    def test_lista_de_titulares_excluye_bloques_sin_datos(self):
+        datos = _datos(intensidad=None)
+        informe, _ = self._bloques(datos)
+        claves = [t["clave"] for t in informe["titulares"]]
+        self.assertNotIn("intensidad", claves)
+        self.assertIn("adopcion", claves)
+
+    def test_sin_inscripciones_el_titular_lo_dice_sin_contar_cero(self):
+        datos = _datos(formularios={"users": []})
+        _, bloques = self._bloques(datos)
+        self.assertTrue(bloques["asistencia"]["titular"].startswith("Ninguna de las"))
+
+    def test_sin_vinculo_individual_calidad_y_anosognosia_lo_dicen(self):
+        datos = _datos()
+        for fila in datos["cruce"]["filas"]:
+            fila["match_scope"] = "franja"
+        datos["cruce"]["pacientes"] = []
+        _, bloques = self._bloques(datos)
+        self.assertTrue(bloques["calidad"]["titular"].startswith("Ninguna de las"))
+        self.assertIn("solo se cruzan por franja", bloques["calidad"]["titular"])
+        self.assertTrue(bloques["anosognosia"]["titular"].startswith("Ningún paciente"))
+
     def test_lenguaje_descriptivo_sin_causalidad(self):
         informe = informe_uso.calcular_informe(_datos())
         textos = [[b["lectura"] for b in informe["bloques"]]]
@@ -377,6 +408,7 @@ class RenderTests(SimpleTestCase):
             self.assertIn(f'id="bloque-{clave}"', html)
         for dato in (NOMBRE_SENSIBLE, CORREO_SENSIBLE, DOCUMENTO_SENSIBLE, "persona-0"):
             self.assertNotIn(dato, html)
+        self.assertNotIn("{#", html)  # comentarios de Django multilínea se imprimen como texto
 
     def test_pdf_no_vacio(self):
         informe = informe_uso.calcular_informe(_datos())
@@ -441,3 +473,6 @@ class VistasTests(SimpleTestCase):
         self.assertEqual([b["clave"] for b in contexto["informe"]["bloques"]], CLAVES_PREGUNTAS)
         self.assertTrue(all("svg" in g for b in contexto["informe"]["bloques"] for g in b["graficos"]))
         self.assertNotIn("csv", contexto["informe"])
+        self.assertEqual([t["clave"] for t in contexto["informe"]["titulares"]], [
+            t["clave"] for t in self.informe["titulares"]
+        ])

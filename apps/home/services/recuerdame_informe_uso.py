@@ -169,13 +169,21 @@ def porcentaje_personas(parte, total):
 # ---------------------------------------------------------------------------
 
 
-def _bloque(clave, estado, n, lectura, kpis=None, tablas=None, graficos=None, notas=None):
-    meta = {c: (titulo, pregunta) for c, titulo, pregunta in PREGUNTAS}
-    titulo, pregunta = meta[clave]
+def _meta_pregunta(clave):
+    for indice, (c, titulo, pregunta) in enumerate(PREGUNTAS, start=1):
+        if c == clave:
+            return indice, titulo, pregunta
+    raise KeyError(clave)
+
+
+def _bloque(clave, estado, n, lectura, kpis=None, tablas=None, graficos=None, notas=None, titular=""):
+    numero, titulo, pregunta = _meta_pregunta(clave)
     return {
         "clave": clave,
+        "numero": f"{numero:02d}",
         "titulo": titulo,
         "pregunta": pregunta,
+        "titular": titular or titulo,
         "estado": estado,
         "estado_texto": ETIQUETAS_ESTADO[estado],
         "n": n,
@@ -201,13 +209,15 @@ def _tabla(titulo, columnas, filas, filtrable=False, nota=""):
     }
 
 
-def _grafico(titulo, tipo, etiquetas, valores, unidad=""):
+def _grafico(titulo, tipo, etiquetas, valores, unidad="", destacados=None):
+    """``destacados``: índices de las barras que cuentan la historia (se dibujan en color)."""
     return {
         "titulo": titulo,
         "tipo": tipo,
         "etiquetas": etiquetas,
         "valores": valores,
         "unidad": unidad,
+        "destacados": list(destacados or []),
     }
 
 
@@ -218,11 +228,12 @@ def _pendiente(clave, motivo):
         None,
         f"Pendiente de API: {motivo}",
         notas=["La sección se completa automáticamente cuando la API de RecuérdaMe entrega estos datos."],
+        titular="Pendiente de datos de la API de RecuérdaMe",
     )
 
 
 def _sin_datos(clave, motivo):
-    return _bloque(clave, ESTADO_SIN_DATOS, None, motivo)
+    return _bloque(clave, ESTADO_SIN_DATOS, None, motivo, titular="Sin datos en la ventana")
 
 
 def _rol_usuario(usuario):
@@ -279,6 +290,11 @@ def _bloque_adopcion(datos):
         [etiqueta, c, porcentaje_personas(c, n)]
         for (etiqueta, _, _), c in zip(bandas, conteos)
     ]
+    resumen_adherencia = resumen_numerico(adherencia)
+    if resumen_adherencia["suprimido"]:
+        titular = f"{n} personas usaron RecuérdaMe en la ventana"
+    else:
+        titular = f"{n} personas usaron RecuérdaMe; la adherencia mediana es {resumen_adherencia['mediana']}%"
     lectura = (
         f"{n} personas tuvieron actividad. La adherencia mediana fue "
         f"{texto_mediana(resumen_numerico(adherencia), '%')}; personas con una o dos sesiones: "
@@ -289,6 +305,7 @@ def _bloque_adopcion(datos):
         ESTADO_OK,
         n,
         lectura,
+        titular=titular,
         kpis=kpis,
         tablas=[
             _tabla(
@@ -309,6 +326,7 @@ def _bloque_adopcion(datos):
                 [b[0] for b in bandas],
                 conteos,
                 "personas",
+                destacados=[max(range(len(conteos)), key=lambda i: conteos[i])] if any(conteos) else [],
             )
         ],
     )
@@ -366,11 +384,22 @@ def _bloque_navegacion(datos):
     notas = []
     if len(grupos) < 2:
         notas.append("La comparación por rol está suprimida: algún rol tiene menos de 5 personas.")
+    total_vistas = sum(vistas_totales)
+    top_secciones = [etiqueta for etiqueta, _ in ordenadas[:2]]
+    if total_vistas and len(ordenadas) >= 2:
+        parte_top = ordenadas[0][1] + ordenadas[1][1]
+        titular = (
+            f"{top_secciones[0]} y {top_secciones[1]} concentran el "
+            f"{porcentaje(parte_top, total_vistas)} de las vistas de sección"
+        )
+    else:
+        titular = f"Se registraron {total_vistas} vistas de sección en {n} personas"
     return _bloque(
         "navegacion",
         ESTADO_OK,
         n,
         lectura,
+        titular=titular,
         tablas=[
             _tabla(
                 "Vistas y personas por sección",
@@ -391,6 +420,7 @@ def _bloque_navegacion(datos):
                 [e for e, _ in ordenadas],
                 [v for _, v in ordenadas],
                 "vistas",
+                destacados=[0, 1],
             )
         ],
         notas=notas,
@@ -484,11 +514,12 @@ def _bloque_tendencia(datos):
     ]
     graficos = [
         _grafico(
-            "Personas-día por semana",
+            "Personas-día por semana (en color: semanas con intervención)",
             "barras_verticales",
             [fila[0][:5] for fila in filas_semana],
             [fila[1] for fila in filas_semana],
             "personas-día",
+            destacados=[i for i, fila in enumerate(filas_semana) if fila[3]],
         )
     ]
 
@@ -498,13 +529,23 @@ def _bloque_tendencia(datos):
             _grafico("Vistas por hora en días de intervención", "barras_verticales", horas["etiquetas"], horas["valores"], "vistas")
         )
 
+    prom_dia, prom_antes = promedio("dia"), promedio("antes")
+    if isinstance(prom_dia, float) and isinstance(prom_antes, float):
+        titular = (
+            f"El día de cada intervención hay en promedio {prom_dia} personas activas, "
+            f"frente a {prom_antes} en los 7 días previos"
+        )
+    else:
+        titular = f"{len(fechas_interv)} fechas de intervención en la ventana"
     lectura = (
         f"Serie diaria de {len(dias_dau) or (hasta - desde).days + 1} días con {len(fechas_interv)} "
         f"fechas de intervención. Promedio de personas activas el día de la intervención: {promedio('dia')}; "
         f"en los 7 días previos: {promedio('antes')}; en los 7 posteriores: {promedio('despues')}. "
         "Descripción temporal sin interpretación causal."
     )
-    return _bloque("tendencia", ESTADO_OK, len(fechas_interv), lectura, tablas=tablas, graficos=graficos)
+    return _bloque(
+        "tendencia", ESTADO_OK, len(fechas_interv), lectura, tablas=tablas, graficos=graficos, titular=titular
+    )
 
 
 def _horas_en_intervenciones(filas):
@@ -583,6 +624,14 @@ def _bloque_friccion(datos):
         )
 
     una_sesion = sum(1 for u in usuarios if recuerdame_analytics._entero(u.get("sesiones")) <= 1)
+    top_rage = [fila for fila in filas_rage if fila[0] != ETIQUETAS_CATEGORIA[recuerdame_analytics.CATEGORIA_OTRA]]
+    if len(con_rageclick) >= MIN_GRUPO and top_rage:
+        titular = (
+            f"{len(con_rageclick)} personas ({porcentaje(len(con_rageclick), n)}) tuvieron rageclicks; "
+            f"la sección con más es {top_rage[0][0]}"
+        )
+    else:
+        titular = f"{len(con_rageclick)} personas tuvieron rageclicks en la ventana"
     kpis = [
         _kpi("Personas con eventos", n, "PostHog, ventana de intervenciones"),
         _kpi("Personas con rageclick", len(con_rageclick), porcentaje_personas(len(con_rageclick), n)),
@@ -602,7 +651,17 @@ def _bloque_friccion(datos):
         ESTADO_OK,
         n,
         lectura,
+        titular=titular,
         kpis=kpis,
+        graficos=[
+            _grafico(
+                "Personas que llegaron a cada etapa de acceso",
+                "barras_horizontales",
+                [fila[0] for fila in filas_acceso],
+                [fila[1] for fila in filas_acceso],
+                "personas",
+            )
+        ],
         tablas=[
             _tabla(
                 "Etapas de acceso",
@@ -716,6 +775,13 @@ def _bloque_intensidad(datos):
         if clics_visibles is not None and etiqueta != ETIQUETAS_CATEGORIA[recuerdame_analytics.CATEGORIA_OTRA]
     ]
 
+    if duracion["suprimido"]:
+        titular = f"{len(sesiones)} sesiones de {n} personas en la ventana"
+    else:
+        titular = (
+            f"La sesión mediana dura {duracion['mediana']} min (con más de un evento); "
+            f"{porcentaje(un_evento, len(sesiones))} de las sesiones es de un solo evento"
+        )
     kpis = [
         _kpi("Sesiones con actividad", len(sesiones), f"de {n} personas"),
         _kpi("Duración mediana (más de un evento)", texto_mediana(duracion, " min"), f"{len(multi)} sesiones"),
@@ -738,6 +804,7 @@ def _bloque_intensidad(datos):
                 [etiqueta for etiqueta, _, _ in seccion],
                 [clics_visibles for _, clics_visibles, _ in seccion],
                 "clics",
+                destacados=[i for i, (_, clics_visibles, _) in enumerate(seccion[:3]) if clics_visibles is not None],
             )
         )
 
@@ -755,6 +822,7 @@ def _bloque_intensidad(datos):
         ESTADO_OK,
         n,
         lectura,
+        titular=titular,
         kpis=kpis,
         tablas=[
             _tabla(
@@ -878,6 +946,15 @@ def _bloque_juego(datos):
         )
 
     evolucion = _evolucion_puntaje(reales)
+    if len(cuentas_reales) >= MIN_GRUPO:
+        titular = (
+            f"{len(cuentas_reales)} de {n_cuentas} cuentas jugaron en la ventana "
+            f"y acumulan {round(minutos_total)} minutos"
+        )
+        if filas_juego and filas_juego[0][2] >= MIN_GRUPO and filas_juego[0][0] != "Sin nombre":
+            titular += f"; {filas_juego[0][0]} es el juego más jugado"
+    else:
+        titular = f"{len(reales)} sesiones de juego con duración en la ventana"
     kpis = [
         _kpi("Cuentas vinculadas", n_cuentas),
         _kpi("Sesiones registradas", len(sesiones), f"{len(reales)} con duración; {sin_finalizar} sin finalizar o clic de entrada"),
@@ -910,7 +987,22 @@ def _bloque_juego(datos):
                 nota="Descriptivo; no se interpreta como efecto de la intervención.",
             )
         )
-    return _bloque("juego", ESTADO_OK, n_cuentas, lectura, kpis=kpis, tablas=tablas)
+    graficos = []
+    if filas_juego:
+        top_juegos = filas_juego[:8]
+        graficos.append(
+            _grafico(
+                "Sesiones por juego (en color: el más jugado)",
+                "barras_horizontales",
+                [fila[0] for fila in top_juegos],
+                [fila[1] for fila in top_juegos],
+                "sesiones",
+                destacados=[0],
+            )
+        )
+    return _bloque(
+        "juego", ESTADO_OK, n_cuentas, lectura, kpis=kpis, tablas=tablas, graficos=graficos, titular=titular
+    )
 
 
 def _evolucion_puntaje(reales):
@@ -987,6 +1079,15 @@ def _bloque_acceso(datos):
     filas_hora = [[f"{h:02d}:00", valor(por_hora[h])] for h in range(24) if por_hora.get(h)]
     filas_metodo = [[etiquetas_metodo.get(m, m), valor(c)] for m, c in sorted(metodos.items())]
 
+    if suprimir:
+        titular = f"{len(cuentas)} de {n_cuentas} cuentas ingresaron en la ventana"
+    else:
+        dia_top = max(range(7), key=lambda d: por_dia_semana.get(d, 0))
+        hora_top = por_hora.most_common(1)[0][0]
+        titular = (
+            f"El día con más ingresos es el {DIAS_SEMANA[dia_top].lower()} y la hora más frecuente "
+            f"es las {hora_top:02d}:00"
+        )
     kpis = [
         _kpi("Cuentas vinculadas", n_cuentas),
         _kpi("Cuentas con ingreso", len(cuentas), porcentaje_personas(len(cuentas), n_cuentas)),
@@ -1002,11 +1103,12 @@ def _bloque_acceso(datos):
     if not suprimir:
         graficos.append(
             _grafico(
-                "Ingresos por hora del día",
+                "Ingresos por hora del día (en color: la hora más frecuente)",
                 "barras_verticales",
                 [f"{h:02d}" for h in range(24)],
                 [por_hora.get(h, 0) for h in range(24)],
                 "ingresos",
+                destacados=[por_hora.most_common(1)[0][0]],
             )
         )
     return _bloque(
@@ -1014,6 +1116,7 @@ def _bloque_acceso(datos):
         ESTADO_PARCIAL,
         n_cuentas,
         lectura,
+        titular=titular,
         kpis=kpis,
         tablas=[
             _tabla("Ingresos por día de la semana", ["Día", "Ingresos"], filas_dia),
@@ -1055,6 +1158,11 @@ def _bloque_modulos(datos):
                 con_contenido if (not cuentas or len(cuentas) >= MIN_GRUPO) else texto_suprimido(len(cuentas)),
             ]
         )
+    mas_respondido = max(filas, key=lambda fila: fila[1])
+    if mas_respondido[1]:
+        titular = f"{mas_respondido[0]} es el formulario más respondido: {mas_respondido[1]} de {n_cuentas} cuentas"
+    else:
+        titular = "Ningún formulario tiene respuestas en la ventana"
     lectura = (
         f"Se consultaron {n_cuentas} cuentas vinculadas. La tabla muestra, por formulario, cuántas cuentas "
         "tienen al menos una respuesta y cuántas respuestas traen campos con contenido."
@@ -1064,6 +1172,7 @@ def _bloque_modulos(datos):
         ESTADO_OK,
         n_cuentas,
         lectura,
+        titular=titular,
         tablas=[
             _tabla(
                 "Respuestas por formulario",
@@ -1113,6 +1222,16 @@ def _bloque_asistencia(datos):
         ["Asistió a al menos un evento", len(asistentes), texto_mediana(resumen_numerico(asistentes), "%")],
         ["No asistió", len(no_asistentes), texto_mediana(resumen_numerico(no_asistentes), "%")],
     ]
+    if len(asistentes) >= MIN_GRUPO and len(no_asistentes) >= MIN_GRUPO:
+        titular = (
+            f"Quienes asistieron a eventos tienen adherencia mediana de "
+            f"{resumen_numerico(asistentes)['mediana']}%, frente a "
+            f"{resumen_numerico(no_asistentes)['mediana']}% de quienes no asistieron"
+        )
+    elif not asistio:
+        titular = f"Ninguna de las {n_cuentas} cuentas tiene inscripciones a eventos en la API"
+    else:
+        titular = f"{len(asistio)} de {n_cuentas} cuentas tienen inscripciones a eventos"
     lectura = (
         f"{len(asistio)} de {n_cuentas} cuentas vinculadas tienen inscripciones a eventos. "
         "La comparación de adherencia usa solo cuentas con vínculo individual de alta confianza y se suprime "
@@ -1123,6 +1242,7 @@ def _bloque_asistencia(datos):
         ESTADO_OK,
         n_cuentas,
         lectura,
+        titular=titular,
         kpis=kpis,
         tablas=[
             _tabla(
@@ -1184,6 +1304,20 @@ def _bloque_anosognosia(datos):
                 texto_mediana(resumen_numerico([_num(p["dias_con_login"]) for p in lista if p["dias_con_login"] != ""])),
             ]
         )
+    res_con = resumen_numerico([_num(p["adherencia_pct"]) for p in grupos["CON"]])
+    res_sin = resumen_numerico([_num(p["adherencia_pct"]) for p in grupos["SIN"]])
+    if not res_con["suprimido"] and not res_sin["suprimido"]:
+        titular = (
+            f"Adherencia mediana de {res_con['mediana']}% con conciencia de enfermedad "
+            f"y {res_sin['mediana']}% sin ella (descriptivo)"
+        )
+    elif not grupos["CON"] and not grupos["SIN"]:
+        titular = "Ningún paciente con AQD tiene vínculo individual de alta confianza en la ventana"
+    else:
+        titular = (
+            f"{len(grupos['CON'])} pacientes con conciencia y {len(grupos['SIN'])} sin conciencia "
+            "tienen vínculo individual: son grupos muy pequeños para comparar"
+        )
     lectura = (
         "Comparación descriptiva por grupo de conciencia de enfermedad (AQD, diferencia acompañante − participante). "
         "Solo cuentan personas con vínculo individual de alta confianza; las métricas de grupos con menos de "
@@ -1194,6 +1328,7 @@ def _bloque_anosognosia(datos):
         ESTADO_OK,
         sum(totales.values()),
         lectura,
+        titular=titular,
         tablas=[
             _tabla(
                 "Uso por grupo de conciencia de enfermedad (AQD)",
@@ -1227,6 +1362,18 @@ def _bloque_calidad(datos):
         _kpi("Solo por franja (grupo)", por_scope.get("franja", 0), porcentaje(por_scope.get("franja", 0), total)),
         _kpi("Con cuenta RecuérdaMe", con_rm, porcentaje(con_rm, total)),
     ]
+    n_paciente = por_scope.get("paciente", 0)
+    n_franja = por_scope.get("franja", 0)
+    if n_paciente == 0:
+        titular = (
+            f"Ninguna de las {total} sesiones de intervención tiene vínculo individual con PostHog; "
+            f"{n_franja} solo se cruzan por franja horaria"
+        )
+    else:
+        titular = (
+            f"{porcentaje(n_paciente, total)} de las {total} sesiones de intervención "
+            "tiene vínculo individual con PostHog"
+        )
     lectura = (
         f"De {total} sesiones de intervención, {por_scope.get('paciente', 0)} ({porcentaje(por_scope.get('paciente', 0), total)}) "
         f"se vincularon individualmente con PostHog y {con_rm} ({porcentaje(con_rm, total)}) con una cuenta de RecuérdaMe."
@@ -1236,7 +1383,17 @@ def _bloque_calidad(datos):
         ESTADO_OK,
         total,
         lectura,
+        titular=titular,
         kpis=kpis,
+        graficos=[
+            _grafico(
+                "Sesiones por ámbito del vínculo",
+                "barras_horizontales",
+                [fila[0] for fila in filas_scope],
+                [fila[1] for fila in filas_scope],
+                "sesiones",
+            )
+        ],
         tablas=[
             _tabla("Ámbito del vínculo", ["Ámbito", "Sesiones", "Porcentaje"], filas_scope),
             _tabla("Origen del vínculo", ["Origen", "Sesiones", "Porcentaje"], filas_origen),
@@ -1389,9 +1546,15 @@ def calcular_informe(datos):
         _kpi("Personas con actividad (PostHog)", len(datos.get("usuarios") or [])),
         _kpi("Pacientes en el examen", (cruce.get("kpis") or {}).get("pacientes", SIN_DATO)),
     ]
+    titulares = [
+        {"clave": b["clave"], "numero": b["numero"], "titulo": b["titulo"], "titular": b["titular"]}
+        for b in bloques
+        if b["estado"] != ESTADO_SIN_DATOS
+    ]
     return {
         "ventana": ventana,
         "resumen": resumen,
+        "titulares": titulares,
         "bloques": bloques,
         "errores": list(datos.get("errores") or []),
         "generado": datos.get("generado") or datetime.now(ZONA).strftime("%Y-%m-%d %H:%M"),
