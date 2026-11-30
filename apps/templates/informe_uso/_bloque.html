@@ -1,12 +1,20 @@
-{# Bloque del informe de uso (compartido por HTML y PDF). Sin nombres, correos ni documentos. #}
+{% comment %}Bloque del informe de uso (HTML y PDF). Historia: número, titular, KPIs, gráfica con lectura y tablas de detalle.
+   modo_pdf: en el PDF las tablas van abiertas; en pantalla se pliegan. Sin nombres, correos ni documentos.{% endcomment %}
 <section class="inf-bloque" id="bloque-{{ bloque.clave }}">
-  <h3 class="inf-titulo">
-    {{ bloque.titulo }}
-    <span class="inf-estado inf-estado-{{ bloque.estado }}">{{ bloque.estado_texto }}</span>
-    {% if bloque.n is not None %}<span class="inf-n">n = {{ bloque.n }}</span>{% endif %}
-  </h3>
-  <p class="inf-pregunta">{{ bloque.pregunta }}</p>
-  <p class="inf-lectura">{{ bloque.lectura }}</p>
+  <table class="inf-cabecera">
+    <tr>
+      {% if not modo_pdf %}<td class="inf-numero">{{ bloque.numero }}</td>{% endif %}
+      <td class="inf-cabecera-texto">
+        {% if modo_pdf %}<p class="inf-seccion">{{ bloque.titulo }}</p>{% endif %}
+        <p class="inf-pregunta">{{ bloque.pregunta }}</p>
+        <h3 class="inf-titular">{{ bloque.titular }}</h3>
+      </td>
+      <td class="inf-cabecera-meta">
+        <span class="inf-estado inf-estado-{{ bloque.estado }}">{{ bloque.estado_texto }}</span>
+        {% if bloque.n is not None %}<span class="inf-n">n = {{ bloque.n }}</span>{% endif %}
+      </td>
+    </tr>
+  </table>
 
   {% if bloque.kpis %}
   <table class="inf-kpis">
@@ -22,39 +30,33 @@
   </table>
   {% endif %}
 
-  {% for grafico in bloque.graficos %}
-  <figure class="inf-grafico">
-    <figcaption>{{ grafico.titulo }}{% if grafico.unidad %} ({{ grafico.unidad }}){% endif %}</figcaption>
-    {{ grafico.svg }}
-  </figure>
-  {% endfor %}
-
-  {% for tabla in bloque.tablas %}
-  <div class="inf-tabla-wrap"{% if tabla.filtrable and filtros_activos %} data-filter-root{% endif %}>
-    <p class="inf-tabla-titulo">{{ tabla.titulo }}</p>
-    {% if tabla.filtrable and filtros_activos %}
-    <div class="inf-filtro">
-      <input type="text" class="form-control form-control-sm" placeholder="Filtrar filas" data-filter-key="q" autocomplete="off">
-      <span class="badge badge-light" data-filter-count></span>
-    </div>
-    {% endif %}
-    <table class="inf-tabla{% if filtros_activos %} table table-sm table-hover{% endif %}">
-      <thead>
-        <tr>{% for columna in tabla.columnas %}<th>{{ columna }}</th>{% endfor %}</tr>
-      </thead>
-      <tbody>
-        {% for fila in tabla.filas %}
-        <tr{% if tabla.filtrable and filtros_activos %} data-filter-row data-q="{{ fila|join:' ' }}"{% endif %}>
-          {% for celda in fila %}<td{% if celda == texto_suprimido %} class="inf-suprimido"{% endif %}>{{ celda }}</td>{% endfor %}
-        </tr>
-        {% empty %}
-        <tr><td colspan="{{ tabla.columnas|length }}" class="inf-vacio">Sin filas para mostrar.</td></tr>
+  <table class="inf-cuerpo">
+    <tr>
+      {% if bloque.graficos %}
+      <td class="inf-cuerpo-graficos">
+        {% for grafico in bloque.graficos %}
+        <figure class="inf-grafico">
+          <figcaption>{{ grafico.titulo }}{% if grafico.unidad %} ({{ grafico.unidad }}){% endif %}</figcaption>
+          {{ grafico.svg }}
+        </figure>
         {% endfor %}
-      </tbody>
-    </table>
-    {% if tabla.nota %}<p class="inf-nota">{{ tabla.nota }}</p>{% endif %}
-  </div>
-  {% endfor %}
+      </td>
+      {% endif %}
+      <td class="inf-cuerpo-lectura{% if not bloque.graficos %} inf-solo-lectura{% endif %}">
+        <p class="inf-lectura">{{ bloque.lectura }}</p>
+        {% for nota in bloque.notas %}<p class="inf-nota">{{ nota }}</p>{% endfor %}
+      </td>
+    </tr>
+  </table>
 
-  {% for nota in bloque.notas %}<p class="inf-nota">{{ nota }}</p>{% endfor %}
+  {% if bloque.tablas %}
+    {% if modo_pdf %}
+      {% for tabla in bloque.tablas %}{% include "informe_uso/_tabla.html" %}{% endfor %}
+    {% else %}
+      <details class="inf-detalles">
+        <summary>Tablas de detalle ({{ bloque.tablas|length }})</summary>
+        {% for tabla in bloque.tablas %}{% include "informe_uso/_tabla.html" %}{% endfor %}
+      </details>
+    {% endif %}
+  {% endif %}
 </section>

@@ -506,7 +506,6 @@ def informe_uso(request):
             "date_from": date_from or "",
             "date_to": date_to or "",
             "query": _query_ventana(date_from, date_to),
-            "texto_suprimido": recuerdame_informe_uso.TEXTO_SUPRIMIDO,
             "filtros_activos": True,
         },
     )
