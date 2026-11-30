@@ -45,7 +45,7 @@
       <tbody>
         {% for fila in tabla.filas %}
         <tr{% if tabla.filtrable and filtros_activos %} data-filter-row data-q="{{ fila|join:' ' }}"{% endif %}>
-          {% for celda in fila %}<td{% if celda == texto_suprimido %} class="inf-suprimido"{% endif %}>{{ celda }}</td>{% endfor %}
+          {% for celda in fila %}<td{% if celda|stringformat:"s"|slice:":4" == "n = " %} class="inf-suprimido"{% endif %}>{{ celda }}</td>{% endfor %}
         </tr>
         {% empty %}
         <tr><td colspan="{{ tabla.columnas|length }}" class="inf-vacio">Sin filas para mostrar.</td></tr>

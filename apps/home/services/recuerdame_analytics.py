@@ -519,6 +519,92 @@ LIMIT 100000
     return _normalizar_filas_uso(_ejecutar_hogql(sql, cache_key=clave))
 
 
+LARGO_MAX_TEXTO_ELEMENTO = 60
+
+
+def _normalizar_sesiones(filas_raw):
+    denegados = person_id_denylist()
+    filas = []
+    for fila in filas_raw:
+        pid = str(fila.get("person_id") or "").strip()
+        if not pid or pid.lower() in denegados:
+            continue
+        filas.append(
+            {
+                "person_id": pid,
+                "duracion_seg": _entero(fila.get("duracion_seg")),
+                "vistas": _entero(fila.get("vistas")),
+                "clics": _entero(fila.get("clics")),
+            }
+        )
+    return filas
+
+
+def _normalizar_clics(filas_raw):
+    denegados = person_id_denylist()
+    filas = []
+    for fila in filas_raw:
+        pid = str(fila.get("person_id") or "").strip()
+        if not pid or pid.lower() in denegados:
+            continue
+        texto = str(fila.get("texto") or "").strip()[:LARGO_MAX_TEXTO_ELEMENTO]
+        filas.append(
+            {
+                "person_id": pid,
+                "categoria": str(fila.get("categoria") or CATEGORIA_OTRA),
+                "texto": texto,
+                "clics": _entero(fila.get("clics")),
+            }
+        )
+    return filas
+
+
+def obtener_intensidad(date_from, date_to):
+    """Sesiones web y clics autocapturados por persona en el periodo (HogQL).
+
+    Devuelve ``{"sesiones": [...], "clics": [...]}``:
+
+    - ``sesiones``: una fila por ``(person_id, $session_id)`` con la duración
+      observada (primer a último evento), vistas de página y clics.
+    - ``clics``: una fila por ``(person_id, categoria, texto)`` con los eventos
+      ``$autocapture``; ``texto`` es ``$el_text`` del elemento clicado.
+    """
+    host, condiciones = _condiciones_eventos_recuerdame(date_from, date_to)
+    sql_sesiones = f"""
+SELECT
+  toString(person_id) AS person_id,
+  dateDiff('second', min(timestamp), max(timestamp)) AS duracion_seg,
+  countIf(event = '$pageview') AS vistas,
+  countIf(event = '$autocapture') AS clics
+FROM events
+WHERE
+  {condiciones}
+  AND properties.$session_id IS NOT NULL
+GROUP BY person_id, toString(properties.$session_id)
+LIMIT 100000
+""".strip()
+    sql_clics = f"""
+SELECT
+  toString(person_id) AS person_id,
+  {_sql_categoria_ruta()} AS categoria,
+  coalesce(properties.$el_text, '') AS texto,
+  count() AS clics
+FROM events
+WHERE
+  {condiciones}
+  AND event = '$autocapture'
+GROUP BY person_id, categoria, texto
+LIMIT 100000
+""".strip()
+    huella = f"{date_from}:{date_to}:{host}"
+    filas_sesiones = _ejecutar_hogql(sql_sesiones, cache_key=f"recuerdame_intens_ses:{huella}")
+    filas_clics = _ejecutar_hogql(sql_clics, cache_key=f"recuerdame_intens_clics:{huella}")
+    return {
+        "sesiones": _normalizar_sesiones(filas_sesiones),
+        "clics": _normalizar_clics(filas_clics),
+    }
+
+
 def indice_usuarios_por_person_id(usuarios):
     indice = {}
     for fila in usuarios or []:

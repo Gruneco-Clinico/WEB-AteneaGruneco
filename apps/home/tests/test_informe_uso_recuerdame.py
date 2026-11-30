@@ -15,6 +15,7 @@ CLAVES_PREGUNTAS = [
     "navegacion",
     "tendencia",
     "friccion",
+    "intensidad",
     "juego",
     "acceso",
     "modulos",
@@ -125,6 +126,24 @@ def _formularios(n=6):
     return {"users": usuarios}
 
 
+def _intensidad():
+    sesiones = []
+    for i in range(8):
+        sesiones.append({"person_id": f"persona-{i}", "duracion_seg": 300 + 60 * i, "vistas": 3, "clics": 10 + i})
+        sesiones.append({"person_id": f"persona-{i}", "duracion_seg": 0, "vistas": 1, "clics": 0})
+    clics = [
+        {"person_id": f"persona-{i}", "categoria": "poli_juego", "texto": "Jugar ahora", "clics": 4}
+        for i in range(8)
+    ] + [
+        {"person_id": "persona-0", "categoria": "companion", "texto": "Nombre de familiar", "clics": 3},
+        {"person_id": "persona-1", "categoria": "login", "texto": "Iniciar sesión", "clics": 5},
+        {"person_id": "persona-2", "categoria": "login", "texto": "Iniciar sesión", "clics": 5},
+        {"person_id": "persona-0", "categoria": "login", "texto": "", "clics": 2},
+        {"person_id": "persona-3", "categoria": "recuperacion", "texto": "Botón poco usado", "clics": 1},
+    ]
+    return {"sesiones": sesiones, "clics": clics}
+
+
 def _datos(**extra):
     filas = [
         {"match_scope": "paciente", "match_origen": "email", "match_confianza": "alta", "match_recuerdame": "sí"},
@@ -173,6 +192,7 @@ def _datos(**extra):
         },
         "uso_categoria": uso_categoria,
         "uso_intervencion": uso_intervencion,
+        "intensidad": _intensidad(),
         "activity_users": _activity_users(),
         "formularios": _formularios(),
         "conciencia": {0: "CON", 1: "CON", 2: "CON", 3: "CON", 4: "CON", 5: "SIN", 6: "SIN"},
@@ -189,14 +209,13 @@ class SupresionTests(SimpleTestCase):
         self.assertFalse(resumen["suprimido"])
         self.assertEqual(resumen["mediana"], 3)
 
-    def test_cuenta_personas_suprime_entre_uno_y_cuatro(self):
-        self.assertEqual(informe_uso.cuenta_personas(0), 0)
-        self.assertEqual(informe_uso.cuenta_personas(4), informe_uso.TEXTO_SUPRIMIDO)
-        self.assertEqual(informe_uso.cuenta_personas(5), 5)
-
-    def test_porcentaje_personas_suprime_con_conteo_pequeno(self):
-        self.assertEqual(informe_uso.porcentaje_personas(2, 10), informe_uso.TEXTO_SUPRIMIDO)
+    def test_porcentaje_personas_muestra_solo_el_n_en_grupos_pequenos(self):
+        self.assertEqual(informe_uso.porcentaje_personas(2, 10), "n = 2")
         self.assertEqual(informe_uso.porcentaje_personas(5, 10), "50.0%")
+
+    def test_texto_mediana_suprimido_muestra_el_n(self):
+        self.assertEqual(informe_uso.texto_mediana(informe_uso.resumen_numerico([1, 2, 3])), "n = 3")
+        self.assertEqual(informe_uso.texto_suprimido(4), "n = 4")
 
 
 class CalcularInformeTests(SimpleTestCase):
@@ -204,7 +223,7 @@ class CalcularInformeTests(SimpleTestCase):
         informe = informe_uso.calcular_informe(datos)
         return informe, {b["clave"]: b for b in informe["bloques"]}
 
-    def test_trae_las_diez_preguntas_con_estado_valido(self):
+    def test_trae_las_once_preguntas_con_estado_valido(self):
         informe, bloques = self._bloques(_datos())
         self.assertEqual([b["clave"] for b in informe["bloques"]], CLAVES_PREGUNTAS)
         for bloque in informe["bloques"]:
@@ -252,15 +271,49 @@ class CalcularInformeTests(SimpleTestCase):
         filas = bloques["anosognosia"]["tablas"][0]["filas"]
         con, sin = filas
         # CON: 5 pacientes atribuibles → se muestra; SIN: 2 → se suprime.
-        self.assertNotEqual(con[3], informe_uso.TEXTO_SUPRIMIDO)
-        self.assertEqual(sin[3], informe_uso.TEXTO_SUPRIMIDO)
-        self.assertEqual(sin[2], informe_uso.TEXTO_SUPRIMIDO)
+        self.assertNotEqual(con[3], "n = 2")
+        self.assertEqual(sin[3], "n = 2")
+        self.assertEqual(sin[2], 2)
 
     def test_pocos_ingresos_se_suprimen(self):
         datos = _datos(activity_users=_activity_users(n=3))
         _, bloques = self._bloques(datos)
         filas_dia = bloques["acceso"]["tablas"][0]["filas"]
-        self.assertTrue(all(f[1] == informe_uso.TEXTO_SUPRIMIDO for f in filas_dia))
+        self.assertTrue(all(f[1] == "n = 3" for f in filas_dia))
+
+    def test_intensidad_muestra_secciones_y_textos_con_el_umbral_de_personas(self):
+        _, bloques = self._bloques(_datos())
+        bloque = bloques["intensidad"]
+        self.assertEqual(bloque["estado"], informe_uso.ESTADO_OK)
+        self.assertEqual(bloque["n"], 8)
+        kpis = {k["etiqueta"]: k for k in bloque["kpis"]}
+        self.assertEqual(kpis["Sesiones con actividad"]["valor"], 16)
+
+        por_seccion = {f[0]: f for f in bloque["tablas"][1]["filas"]}
+        etiqueta_juego = informe_uso.ETIQUETAS_CATEGORIA["poli_juego"]
+        etiqueta_login = informe_uso.ETIQUETAS_CATEGORIA["login"]
+        self.assertEqual(por_seccion[etiqueta_juego][1], 32)
+        self.assertEqual(por_seccion[etiqueta_login][1:], ["n = 3", 3])
+
+        textos = [f[0] for f in bloque["tablas"][2]["filas"]]
+        self.assertIn("Jugar ahora", textos)
+        self.assertNotIn("Iniciar sesión", textos)  # solo 2 personas
+        self.assertNotIn("Nombre de familiar", textos)  # sección de texto libre excluida
+
+    def test_intensidad_por_rol_suprime_grupos_pequenos(self):
+        _, bloques = self._bloques(_datos())
+        filas = {f[0]: f for f in bloques["intensidad"]["tablas"][0]["filas"]}
+        self.assertEqual(filas["Acompañante"][1], 2)
+        self.assertEqual(filas["Acompañante"][2:], ["n = 2", "n = 2", "n = 2"])
+        self.assertFalse(str(filas["Participante"][2]).startswith("n = "))
+
+    def test_intensidad_sin_datos_de_posthog_queda_sin_datos(self):
+        _, bloques = self._bloques(_datos(intensidad=None))
+        self.assertEqual(bloques["intensidad"]["estado"], informe_uso.ESTADO_SIN_DATOS)
+
+    def test_intensidad_no_expone_person_id(self):
+        _, bloques = self._bloques(_datos())
+        self.assertNotIn("persona-", repr(bloques["intensidad"]))
 
     def test_calidad_resume_ambitos(self):
         _, bloques = self._bloques(_datos())
@@ -311,7 +364,7 @@ class RenderTests(SimpleTestCase):
         svg = informe_uso_render.svg_barras_verticales(["<b>", "x"], [3, None])
         self.assertNotIn("<b>", svg)
         self.assertIn("&lt;b&gt;", svg)
-        self.assertIn("&lt;5", svg)
+        self.assertIn("–", svg)
 
     def test_html_del_pdf_tiene_membrete_propio_y_nota_de_privacidad(self):
         informe = informe_uso.calcular_informe(_datos())
@@ -378,7 +431,7 @@ class VistasTests(SimpleTestCase):
         self.assertEqual(respuesta["Content-Type"], "application/pdf")
         self.assertTrue(respuesta.content.startswith(b"%PDF"))
 
-    def test_html_superusuario_muestra_las_diez_preguntas(self):
+    def test_html_superusuario_muestra_las_once_preguntas(self):
         request = self._request("/estadisticas/informe-uso/")
         with mock.patch.object(informe_uso, "generar_informe", return_value=self.informe):
             with mock.patch("apps.home.views.analytics.render") as render:

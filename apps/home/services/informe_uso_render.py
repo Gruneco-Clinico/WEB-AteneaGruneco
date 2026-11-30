@@ -17,7 +17,7 @@ from django.utils.safestring import mark_safe
 
 from . import hc_pdf
 from .recuerdame_analytics import _celda_segura
-from .recuerdame_informe_uso import MIN_GRUPO, TEXTO_SUPRIMIDO
+from .recuerdame_informe_uso import MIN_GRUPO, SIN_DATO
 
 logger = logging.getLogger(__name__)
 
@@ -39,14 +39,14 @@ SECCIONES_CSV = (
 
 def _fmt_valor(valor):
     if valor is None:
-        return f"<{MIN_GRUPO}"
+        return SIN_DATO
     if isinstance(valor, float) and valor.is_integer():
         return str(int(valor))
     return str(valor)
 
 
 def svg_barras_verticales(etiquetas, valores, ancho=560, alto=190):
-    """Barras verticales. Un valor ``None`` se dibuja como grupo suprimido (``<5``)."""
+    """Barras verticales. Un valor ``None`` se dibuja como barra suprimida, sin valor."""
     n = len(etiquetas)
     if not n:
         return ""
@@ -174,7 +174,6 @@ def render_informe_html(informe):
         "logo_gruneco_path": hc_pdf._logo_gruneco_path(),
         "logo_udea_path": hc_pdf._logo_udea_path(),
         "print_css": mark_safe(hc_pdf._load_print_css()),
-        "texto_suprimido": TEXTO_SUPRIMIDO,
     }
     return render_to_string("pdf/informe_uso.html", contexto)
 
