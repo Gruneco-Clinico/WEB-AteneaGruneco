@@ -707,8 +707,24 @@ table.tabla-simple th {
   margin: 0 0 6px 0;
 }
 
+.informe-uso {
+  font-size: 9pt;
+  line-height: 1.35;
+}
+
 .informe-uso .inf-bloque {
-  margin: 0 0 12px 0;
+  margin: 0 0 14px 0;
+  padding-top: 8px;
+  border-top: 2px solid #026937;
+}
+
+.informe-uso .inf-seccion {
+  font-size: 7pt;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #026937;
+  margin: 0 0 2px 0;
 }
 
 .informe-uso .inf-historia-titulo {
@@ -718,7 +734,7 @@ table.tabla-simple th {
 }
 
 .informe-uso .inf-historia-lista {
-  margin: 0 0 8px 0;
+  margin: 12px 0 8px 0;
   padding-left: 0;
   list-style: none;
   font-size: 8pt;
@@ -749,10 +765,10 @@ table.tabla-simple th {
 }
 
 .informe-uso .inf-cabecera .inf-numero {
-  font-size: 16pt;
+  font-size: 18pt;
   font-weight: bold;
-  color: #2f6f57;
-  width: 34px;
+  color: #026937;
+  width: 36px;
 }
 
 .informe-uso .inf-cabecera-texto {
@@ -790,6 +806,8 @@ table.tabla-simple th {
 
 .informe-uso .inf-cuerpo-lectura {
   width: 38%;
+  padding-left: 10px !important;
+  border-left: 2px solid #c9d6cf;
 }
 
 .informe-uso .inf-cuerpo-lectura.inf-solo-lectura {
@@ -829,9 +847,14 @@ table.tabla-simple th {
 }
 
 .informe-uso .inf-kpis td {
-  border: 1px solid #999;
-  padding: 3px 5px;
+  border: 1px solid #c9d6cf;
+  background-color: #f4f8f6;
+  padding: 4px 6px;
   vertical-align: top;
+}
+
+.informe-uso .inf-kpis .inf-kpi-valor {
+  color: #026937;
 }
 
 .informe-uso .inf-kpi-valor {
@@ -861,6 +884,7 @@ table.tabla-simple th {
 .informe-uso .inf-tabla-titulo {
   font-weight: bold;
   font-size: 8pt;
+  color: #026937;
   margin: 4px 0 2px 0;
   page-break-after: avoid;
   break-after: avoid;
@@ -881,7 +905,9 @@ table.tabla-simple th {
 }
 
 .informe-uso .inf-tabla th {
-  background-color: #e6efe9;
+  background-color: #026937;
+  color: #fff;
+  border-color: #026937;
 }
 
 .informe-uso .inf-tabla tr {
